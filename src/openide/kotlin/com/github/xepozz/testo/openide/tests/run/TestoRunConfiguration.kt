@@ -1,7 +1,6 @@
 package com.github.xepozz.testo.openide.tests.run
 
 import com.github.xepozz.testo.launch.TestoConfiguration
-import com.github.xepozz.testo.openide.tests.actions.TestoRerunFailedTestsAction
 import com.github.xepozz.testo.launch.TestoConfigurationNames
 import com.github.xepozz.testo.launch.TestoLaunchSettings
 import com.github.xepozz.testo.launch.TestoReportLocation
@@ -9,8 +8,9 @@ import com.github.xepozz.testo.launch.TestoRunContexts
 import com.github.xepozz.testo.launch.TestoRunSelection
 import com.github.xepozz.testo.launch.TestoSavedConfiguration
 import com.github.xepozz.testo.launch.TestoScope
-import com.github.xepozz.testo.openide.openIdeConsoleProperties
 import com.github.xepozz.testo.openide.OpenIdeToolEnvironment
+import com.github.xepozz.testo.openide.openIdeConsoleProperties
+import com.github.xepozz.testo.openide.tests.actions.TestoRerunFailedTestsAction
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
 import com.intellij.execution.configurations.ConfigurationFactory

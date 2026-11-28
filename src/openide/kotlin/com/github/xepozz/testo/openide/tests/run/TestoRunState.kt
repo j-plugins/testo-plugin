@@ -29,7 +29,8 @@ internal class TestoRunState(
             properties,
         ) as SMTRunnerConsoleView
         // The platform hands the results model to the tree's own toolbar only; a restart action reads it from here.
-        val rerunFailed = configuration.rerunFailedTestsAction(console, properties).apply { setModelProvider { console.resultsViewer } }
+        val rerunFailed = configuration.rerunFailedTestsAction(console, properties)
+        rerunFailed.setModelProvider { console.resultsViewer }
         return DefaultExecutionResult(console, prepared.handler).apply {
             setRestartActions(rerunFailed)
         }
