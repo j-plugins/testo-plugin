@@ -100,7 +100,13 @@ internal class TestoRunReplayProfile(
                     }
                 }
             })
-            DefaultExecutionResult(console, handler)
+            DefaultExecutionResult(console, handler).apply {
+                (console as? SMTRunnerConsoleView)?.let { view ->
+                    val rerunFailed = configuration.rerunFailedTestsAction(view, props)
+                    rerunFailed.setModelProvider { view.resultsViewer }
+                    setRestartActions(rerunFailed)
+                }
+            }
         }
 
     private fun feed(handler: ProcessHandler) {

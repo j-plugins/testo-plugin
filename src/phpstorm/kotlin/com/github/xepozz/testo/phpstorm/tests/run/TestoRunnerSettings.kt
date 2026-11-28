@@ -172,6 +172,22 @@ class TestoRunnerSettings(
         infectionOptions = other.infectionOptions
     }
 
+    // The inherited equals compares the PHP plugin's fields alone, so saving, which skips settings equal to the
+    // defaults, dropped a configuration that differed from them only in Testo's own fields.
+    override fun equals(other: Any?): Boolean =
+        super.equals(other) && other is TestoRunnerSettings && persisted() == other.persisted()
+
+    override fun hashCode(): Int = 31 * super.hashCode() + persisted().hashCode()
+
+    private fun persisted(): List<Any?> = listOf(
+        dataProviderIndex, dataSetIndex, coverageEngine, parallelTestingEnabled, command, parallel,
+        coverageClover, coverageCobertura, coverageXml, coverageLevel, coverageOptions, logHtml, logJunit,
+        infectionScope, infectionGitDiffBase, infectionThreads, infectionOnlyCoveringTestCases,
+        infectionWithUncovered, infectionTimeoutsAsEscaped, infectionMutators, infectionStaticAnalysisTool,
+        infectionOptions, binaryPath, interpreterId, testoTypes, suites, groups, excludeGroups,
+        legacyGroup, legacyExcludeGroup, legacySuite, legacyTestoType,
+    )
+
     companion object Companion {
         const val DEFAULT_COVERAGE_OPTIONS = TestoRunSelection.DEFAULT_COVERAGE_OPTIONS
 

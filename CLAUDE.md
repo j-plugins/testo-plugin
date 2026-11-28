@@ -715,6 +715,9 @@ Non-obvious constraints already paid for in blood — read before touching the r
 - **`getVersion()` of both file-based indexes** (`TestoDataProvidersIndex`, `TestoGroupsIndex`) must be bumped whenever
   indexing logic changes — for the groups index that includes `groupNamesOf` (`TestoAttributes.kt`), which it
   indexes through — or stale on-disk indexes silently stay empty.
+- **A new persisted `TestoRunnerSettings` field goes into its `persisted()` list.** Saving skips runner settings that
+  `equals` the defaults, and the PHP plugin's `equals` sees only its own fields; a field missing from the list is
+  dropped whenever it is the only change. No test catches the omission.
 - **The run-configuration editor calls the parent editor's `resetEditorFrom`/`applyEditorTo` reflectively**
   (they are not public on `PhpTestRunConfigurationEditor`) and swallows `ReadOnlyModificationException`.
 - **Parallel is injected into the PHP editor's own form.** The *Test Runner options* row is a one-row

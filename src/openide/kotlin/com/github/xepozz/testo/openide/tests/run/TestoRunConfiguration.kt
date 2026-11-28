@@ -8,8 +8,9 @@ import com.github.xepozz.testo.launch.TestoRunContexts
 import com.github.xepozz.testo.launch.TestoRunSelection
 import com.github.xepozz.testo.launch.TestoSavedConfiguration
 import com.github.xepozz.testo.launch.TestoScope
-import com.github.xepozz.testo.openide.openIdeConsoleProperties
 import com.github.xepozz.testo.openide.OpenIdeToolEnvironment
+import com.github.xepozz.testo.openide.openIdeConsoleProperties
+import com.github.xepozz.testo.openide.tests.actions.TestoRerunFailedTestsAction
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
 import com.intellij.execution.configurations.ConfigurationFactory
@@ -24,6 +25,7 @@ import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.testframework.sm.runner.SMTRunnerConsoleProperties
+import com.intellij.execution.ui.ConsoleView
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
@@ -180,6 +182,9 @@ class TestoRunConfiguration(
             is PhpLaunchLocality.WslDistribution -> "wsl"
             null -> ""
         }
+
+    override fun rerunFailedTestsAction(console: ConsoleView, properties: SMTRunnerConsoleProperties) =
+        TestoRerunFailedTestsAction(console, properties)
 
     private fun archivedEnvironment(): PhpLaunchEnvironment? =
         lastEnvironment ?: runCatching { launchEnvironment() }.getOrNull()

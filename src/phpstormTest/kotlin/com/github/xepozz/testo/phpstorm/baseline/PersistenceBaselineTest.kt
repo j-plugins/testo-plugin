@@ -115,4 +115,19 @@ class PersistenceBaselineTest : BasePlatformTestCase() {
         out.appendLine(write(restored))
         Baselines.assertMatches("persistence-legacy", out.toString())
     }
+
+    fun testOnlyTestoFieldsChangedAreStillSaved() {
+        val configuration = BaselineSettings.newConfiguration(project, "Groups")
+        configuration.testoSettings.getTestoRunnerSettings().apply {
+            groups = mutableListOf("db")
+            coverageXml = false
+        }
+
+        val restored = BaselineSettings.newConfiguration(project, "Restored")
+        restored.readExternal(JDOMUtil.load(write(configuration)))
+
+        val settings = restored.testoSettings.getTestoRunnerSettings()
+        assertEquals(listOf("db"), settings.groups)
+        assertFalse(settings.coverageXml)
+    }
 }
