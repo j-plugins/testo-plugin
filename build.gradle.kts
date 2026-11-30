@@ -26,10 +26,6 @@ val isOpenIde = phpApi == "openide"
 
 fun apiProperty(name: String) = providers.gradleProperty("$name.$phpApi")
 
-/** Where ru.openide.platform unpacks the OpenIDE distribution `openide(...)` asks for. */
-val openIdeDistribution: Provider<Directory> =
-    apiProperty("platformVersion").flatMap { layout.buildDirectory.dir("tmp/openide/openIDE/$it") }
-
 // Both implementations compile into the same packages of the core, so the OpenIDE variant gets a build directory of its
 // own: sharing build/ would mix one variant's classes into the other's jar.
 if (isOpenIde) {
@@ -178,7 +174,7 @@ intellijPlatform {
             if (isOpenIde) {
                 // The recommended IDEs are the ones the JetBrains Marketplace lists for this plugin, and OpenIDE is not
                 // among them; verify against the OpenIDE distribution the variant is built with instead.
-                local(openIdeDistribution)
+                openide(apiProperty("platformVersion"))
             } else {
                 recommended()
             }
@@ -233,19 +229,10 @@ tasks {
         }
     }
     clean {
-        // Each variant cleans its own output: a PhpStorm variant leaves build/openide alone. The OpenIDE variant spares
-        // the distribution ru.openide.platform unpacks into its build/tmp/openide while CONFIGURING, before `clean`
-        // runs — deleting it in `clean compileKotlin` would take away the classpath the compilation is about to use,
-        // and it is gigabytes to download and unpack again.
+        // Each variant cleans its own output: a PhpStorm variant leaves build/openide alone.
         val buildDirectory = layout.buildDirectory.get().asFile
         setDelete(provider {
-            buildDirectory.listFiles().orEmpty().flatMap { child ->
-                when {
-                    isOpenIde && child.name == "tmp" -> child.listFiles().orEmpty().filter { it.name != "openide" }
-                    !isOpenIde && child.name == "openide" -> emptyList()
-                    else -> listOf(child)
-                }
-            }
+            buildDirectory.listFiles().orEmpty().filter { isOpenIde || it.name != "openide" }
         })
     }
     if (isOpenIde) {

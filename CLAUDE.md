@@ -85,8 +85,8 @@ checks prevent dependencies between the two adapters.
 
 The OpenIDE build has its own output directory (`build/openide`) and ZIP name. It is excluded from the Gradle
 `phpApis` fan-out; `release.yml` publishes it separately to the OpenIDE plugin store with `OPENIDE_PUBLISH_TOKEN`.
-Each variant's `clean` preserves the other variant's output; the OpenIDE distribution is retained because the
-platform plugin unpacks it during configuration.
+Each variant's `clean` preserves the other variant's output. `ru.openide.platform` unpacks the OpenIDE distribution
+into Gradle's shared transforms cache, outside `build/`.
 
 `verifyPlugin` stages the resolved PHP plugin in a local dependency repository and checks it in offline mode.
 This verifies the same dependency artifact used for compilation, without looking for it in JetBrains Marketplace.
