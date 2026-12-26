@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The root node's Output tab shows what Testo prints outside a test, such as a PHP Fatal error with its stack trace and Testo's environment block.
+
 ## [2026.19] - 2026-11-30
 
 ### Changed

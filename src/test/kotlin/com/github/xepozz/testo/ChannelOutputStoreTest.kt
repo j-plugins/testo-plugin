@@ -352,4 +352,31 @@ class ChannelOutputStoreTest {
         // buffer with no sinks, so the stale console stops receiving.
         assertEquals(listOf("before"), seen)
     }
+
+    @Test
+    fun runOutputReplaysThenStreams() {
+        val store = ChannelOutputStore()
+        store.appendRunOutput("Testo v0.10.62\n", null)
+        val seen = mutableListOf<String>()
+        val detach = store.attachRunOutput { seen.add(it.text) }
+        store.appendRunOutput("PHP Fatal error: Cannot declare class Foo\n", "stderr")
+        detach()
+        store.appendRunOutput("after detach\n", null)
+
+        assertEquals(listOf("Testo v0.10.62\n", "PHP Fatal error: Cannot declare class Foo\n"), seen)
+        assertEquals(listOf(null, "stderr", null), store.runOutput().map { it.level })
+    }
+
+    @Test
+    fun runOutputIsKeptApartFromTestsAndSurvivesClear() {
+        val store = ChannelOutputStore()
+        store.appendRunOutput("banner\n", null)
+        store.appendOutput("t1", "test output\n", null)
+
+        store.clear()
+
+        // The banner may be read before testing started clears the per-test streams.
+        assertEquals(listOf("banner\n"), store.runOutput().map { it.text })
+        assertTrue(store.outputFor("t1").isEmpty())
+    }
 }

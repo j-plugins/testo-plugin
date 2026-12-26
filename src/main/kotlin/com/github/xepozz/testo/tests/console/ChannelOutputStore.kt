@@ -44,6 +44,7 @@ class ChannelOutputStore {
 
     private var headerChunks: List<Chunk> = emptyList()
     private val noticeChunks = mutableListOf<Chunk>()
+    private val runBuffer = LiveBuffer()
     private val locationByName = HashMap<String, String>()
     private val descriptionByKey = HashMap<String, String>()
 
@@ -85,6 +86,24 @@ class ChannelOutputStore {
 
     fun header(): List<Chunk> {
         synchronized(lock) { return headerChunks + noticeChunks }
+    }
+
+    /**
+     * Process output that is no service message: Testo's environment banner, a PHP Fatal error, anything printed
+     * outside a test. Only the root's Output tab shows it; per-test output lives in the per-test streams.
+     */
+    fun appendRunOutput(text: String, level: String?) {
+        synchronized(lock) { runBuffer.append(Chunk(text, level)) }
+    }
+
+    fun runOutput(): List<Chunk> {
+        synchronized(lock) { return runBuffer.snapshot() }
+    }
+
+    /** Replays the run-level output into [sink] and keeps feeding it live; returns a detach handle. */
+    fun attachRunOutput(sink: (Chunk) -> Unit): () -> Unit = synchronized(lock) {
+        val detach = runBuffer.attach(sink)
+        return@synchronized { synchronized(lock) { detach() } }
     }
 
     fun append(testKey: String, channel: String, text: String, level: String?, flags: ChannelFlags = ChannelFlags()) {
@@ -151,6 +170,8 @@ class ChannelOutputStore {
     }
 
     // headerChunks deliberately survives clear(): the header is set once per run, before per-test clears fire.
+    // runBuffer survives it too: the banner may be read before the tree reports testing started, and a console serves
+    // a single run, so there is nothing older to drop.
     fun clear() {
         synchronized(lock) {
             noticeChunks.clear()

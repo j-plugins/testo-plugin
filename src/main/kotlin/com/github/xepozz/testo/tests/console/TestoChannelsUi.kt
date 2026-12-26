@@ -276,9 +276,12 @@ object TestoChannelsUi {
             if (!selected.isLeaf) {
                 val leaves = leavesOf(selected)
 
-                // Output first: it is the raw process console, outside the channel-aggregating "All" scope.
-                val outputTab =
-                    addAggregateTab(tabbed, OUTPUT_TAB, AllIcons.Debugger.Console, viewer, leaves, attach = store::attachOutput)
+                // Output first: it is the raw process console, outside the channel-aggregating "All" scope. The root's
+                // also carries what no test printed, replayed ahead of the tests' output on a later selection.
+                val outputTab = addAggregateTab(
+                    tabbed, OUTPUT_TAB, AllIcons.Debugger.Console, viewer, leaves,
+                    withRunOutput = selected.parent == null, attach = store::attachOutput,
+                )
 
                 // Metadata second, when any of these tests reported some: one card per test.
                 if (hasMetadata(leaves)) addMetadataTab(tabbed, viewer, leaves, showLeafLabels = true)
@@ -1031,11 +1034,13 @@ object TestoChannelsUi {
             viewer: TestResultsViewer,
             leaves: List<SMTestProxy>,
             prependHeader: Boolean = false,
+            withRunOutput: Boolean = false,
             attach: (String, (ChannelOutputStore.Chunk) -> Unit) -> (() -> Unit),
         ): TabInfo? {
             val view = newConsole(emptyList())
             if (prependHeader) printChunks(view, store.header())
             val aggregate = LiveAggregate(view, viewer, attach)
+            if (withRunOutput) aggregate.addRunOutput()
             leaves.forEach { aggregate.addLeaf(it) }
             activeAggregates += aggregate
             return addTab(tabbed, title, icon, view)
@@ -1089,6 +1094,19 @@ object TestoChannelsUi {
                         view.print("\n", ConsoleViewContentType.NORMAL_OUTPUT)
                         addTestoIconInlay(view, headerOffset)
                         lastKey = key
+                    }
+                    printChunk(decoder, view, chunk)
+                }
+            }
+
+            /** Output of no test (Testo's banner, a PHP Fatal error), printed under no test's header. */
+            fun addRunOutput() {
+                val decoder = AnsiEscapeDecoder()
+                subscriptions += store.attachRunOutput { chunk ->
+                    if (!levelFilter.isVisible(chunk.level)) return@attachRunOutput
+                    if (lastKey != null) {
+                        view.print("\n\n", ConsoleViewContentType.NORMAL_OUTPUT)
+                        lastKey = null
                     }
                     printChunk(decoder, view, chunk)
                 }

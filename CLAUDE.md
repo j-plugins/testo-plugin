@@ -574,6 +574,10 @@ Non-obvious constraints already paid for in blood — read before touching the r
   `TestoOutputToGeneralEventsConverter.setProcessor`, before any output is read. Writes never consult it.
 - **Channel storage keys still go through `ChannelOutputStore.keyFor(name)`** and so inherit the name collision:
   the channel UI is looked up by test name, which is all a tab has when the selection changes.
+- **A parent node's Output tab is built from the per-test streams, not the platform console**, so text that is no
+  service message (Testo's banner and environment block, a PHP Fatal error) is copied into the store's run-level
+  buffer in `fireOnUncapturedOutput` and printed in the root's Output tab only. Without it such text showed nowhere
+  once the tree held a test.
 - **`TestoChannelsUi` reaches `TestResultsPanel.myConsole` by reflection** — there is no public accessor. It
   degrades gracefully (logs a warning, no channel tabs) if the field disappears.
 - **The log-level filter rides on each tab's `TabInfo.setTabPaneActions`** (right edge of the tab row), not on

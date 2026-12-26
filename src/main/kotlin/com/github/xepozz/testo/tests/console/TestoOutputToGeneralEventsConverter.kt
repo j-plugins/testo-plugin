@@ -15,6 +15,17 @@ import com.intellij.openapi.util.Key
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessage
 import jetbrains.buildServer.messages.serviceMessages.ServiceMessageVisitor
 
+/**
+ * The run-level chunk for process output that is no service message, or null for the IDE's own system lines: the
+ * command line and the exit code already come from the run header and the platform console.
+ */
+fun runOutputChunk(text: String, outputType: Key<*>): ChannelOutputStore.Chunk? = when {
+    text.isEmpty() -> null
+    ProcessOutputType.isStderr(outputType) -> ChannelOutputStore.Chunk(text, "stderr")
+    ProcessOutputType.isStdout(outputType) -> ChannelOutputStore.Chunk(text, null)
+    else -> null
+}
+
 class TestoOutputToGeneralEventsConverter(
     testFrameworkName: String,
     private val consoleProperties: TestConsoleProperties,
@@ -80,6 +91,13 @@ class TestoOutputToGeneralEventsConverter(
             else -> TestoRunRecording.SYSTEM
         }
         runCatching { recording.appendChunk(stream, text) }.onFailure { giveUpRecording(it) }
+    }
+
+    // The platform files such text under the running test, or the root when none runs, but the root's Output tab is
+    // built from the per-test streams: without this the banner and a PHP Fatal error showed nowhere once a test existed.
+    override fun fireOnUncapturedOutput(text: String, outputType: Key<*>) {
+        runOutputChunk(text, outputType)?.let { store.appendRunOutput(it.text, it.level) }
+        super.fireOnUncapturedOutput(text, outputType)
     }
 
     private fun giveUpRecording(cause: Throwable) {
