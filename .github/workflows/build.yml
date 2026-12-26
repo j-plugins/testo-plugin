@@ -82,8 +82,6 @@ jobs:
   test:
     name: Test (${{ matrix.phpApi }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Windows is informational until its known failures are fixed (#120, #122).
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
