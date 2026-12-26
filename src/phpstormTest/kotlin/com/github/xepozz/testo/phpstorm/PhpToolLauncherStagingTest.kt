@@ -1,5 +1,6 @@
 package com.github.xepozz.testo.phpstorm
 
+import com.github.xepozz.testo.php.TestoToolStaging
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,7 +16,7 @@ class PhpToolLauncherStagingTest {
     private val coverage = Files.createDirectories(base.resolve("system/coverage")).also {
         Files.writeString(it.resolve("index.xml"), "<phpunit/>")
     }
-    private val roots = PhpToolLauncher.stagingRoots(project.toString(), app.toString())
+    private val roots = TestoToolStaging.roots(project.toString(), app.toString())
 
     @Test
     fun `the copy goes to the project's idea when the interpreter sees it`() {

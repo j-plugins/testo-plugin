@@ -6,11 +6,11 @@ import com.github.xepozz.testo.php.TestoToolEnvironment
 import com.github.xepozz.testo.php.TestoToolRequest
 import com.github.xepozz.testo.php.TestoToolLifecycle
 import com.github.xepozz.testo.php.TestoToolOutcome
+import com.github.xepozz.testo.php.TestoToolStaging
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.process.OSProcessHandler
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.openapi.util.io.NioFiles
 import ru.openide.openphp.settings.launch.PhpExposedPath
 import ru.openide.openphp.settings.launch.PhpLaunchEnvironment
 import ru.openide.openphp.settings.launch.PhpLaunchLocality
@@ -46,11 +46,9 @@ internal class OpenIdeToolEnvironment(
         try {
             var input = environment.exposeFile(request.inputDirectory.resolve("junit.xml").toString())
             if (input is PhpExposedPath.Unreachable) {
-                val roots = listOfNotNull(projectPath?.let { Path.of(it, ".idea", "testo", "staging") },
-                    Path.of(workingDirectory, ".testo-staging"))
-                for (root in roots.distinct()) {
-                    Files.createDirectories(root)
-                    val candidate = Files.createTempDirectory(root, "mutation-")
+                val startedAt = System.currentTimeMillis().toString()
+                for (root in TestoToolStaging.roots(projectPath, workingDirectory).distinct()) {
+                    val candidate = TestoToolStaging.create(root, startedAt)
                     staging = candidate
                     val exposed = environment.exposeFile(candidate.resolve("junit.xml").toString())
                     if (exposed !is PhpExposedPath.Unreachable) {
@@ -58,7 +56,7 @@ internal class OpenIdeToolEnvironment(
                         input = environment.exposeFile(candidate.resolve("junit.xml").toString())
                         if (input !is PhpExposedPath.Unreachable) break
                     }
-                    NioFiles.deleteRecursively(candidate)
+                    TestoToolStaging.release(candidate)
                     staging = null
                 }
             }
@@ -81,7 +79,7 @@ internal class OpenIdeToolEnvironment(
             lateinit var prepared: TestoPreparedTool
             prepared = TestoPreparedTool("",
                 process = { managed.start().also { prepared.commandLine = (it as? OSProcessHandler)?.commandLine.orEmpty() } },
-                release = { owned?.let(NioFiles::deleteRecursively) },
+                release = { owned?.let(TestoToolStaging::release) },
                 lifecycle = object : TestoToolLifecycle {
                     override val completion = managed.completion.thenApply(::toolOutcome)
                     override fun stop() = managed.stop().thenApply(::toolOutcome)
@@ -89,7 +87,7 @@ internal class OpenIdeToolEnvironment(
                 })
             return prepared
         } catch (e: Throwable) {
-            try { staging?.let(NioFiles::deleteRecursively) } catch (cleanup: Throwable) { e.addSuppressed(cleanup) }
+            try { staging?.let(TestoToolStaging::release) } catch (cleanup: Throwable) { e.addSuppressed(cleanup) }
             throw e
         }
     }

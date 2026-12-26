@@ -4,6 +4,7 @@ import com.github.xepozz.testo.TestoBundle
 import com.github.xepozz.testo.coverage.reapplyTestoCoverage
 import com.github.xepozz.testo.php.TestoPhp
 import com.github.xepozz.testo.php.TestoToolEnvironment
+import com.github.xepozz.testo.php.TestoToolStaging
 import com.github.xepozz.testo.launch.TestoConfiguration
 import com.github.xepozz.testo.launch.TestoRunSelection
 import com.github.xepozz.testo.runs.TestoRunManifest
@@ -152,6 +153,7 @@ class TestoMutationService(private val project: Project) {
 
         object : Task.Backgroundable(project, TestoBundle.message("infection.task.title", recipe.configuration.name), true) {
             override fun run(indicator: ProgressIndicator) {
+                sweepStaging(recipe.environment)
                 val lingering = lingeringReason(runDir, previous)
                 val launch = TestoInfectionLaunch(recipe.ready, coveredSources(recipe), workDir, options)
                 var failure: Exception? = null
@@ -289,6 +291,7 @@ class TestoMutationService(private val project: Project) {
 
         object : Task.Backgroundable(project, TestoBundle.message("infection.rerun.task", targets.size.toString(), run.title), true) {
             override fun run(indicator: ProgressIndicator) {
+                sweepStaging(recipe.environment)
                 var failure: String? = null
                 try {
                     val sources = coveredSources(recipe)
@@ -393,6 +396,13 @@ class TestoMutationService(private val project: Project) {
         runCatching { TestoInfectionReports.coveredSourceFiles(recipe.ready.coverageXml) }
             .onFailure { thisLogger().warn("Could not read the covered sources of ${recipe.ready.coverageXml}", it) }
             .getOrDefault(emptyList())
+
+    // A copy's own launch deletes it; one an earlier session left behind waits as long as an incomplete archived run.
+    private fun sweepStaging(environment: TestoToolEnvironment) {
+        val roots = TestoToolStaging.roots(project.basePath, environment.workingDirectory)
+        runCatching { TestoToolStaging.sweep(roots, System.currentTimeMillis(), TestoRunStore.INCOMPLETE_GRACE_MS) }
+            .onFailure { thisLogger().warn("Could not sweep the staging copies under $roots", it) }
+    }
 
     private fun release(launch: TestoInfectionLaunch) {
         // A copy of the Testo run's own reports, which the archive already has.

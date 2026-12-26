@@ -184,7 +184,8 @@ src/main/kotlin/com/github/xepozz/testo/
 │
 ├── php/
 │   ├── TestoPhp.kt                 # neutral PHP reading and run-configuration contract
-│   └── TestoToolEnvironment.kt     # captured interpreter, file exposure, prepared process and cleanup
+│   ├── TestoToolEnvironment.kt     # captured interpreter, file exposure, prepared process and cleanup
+│   └── TestoToolStaging.kt         # project-local copies of tool inputs: roots, create/release, the stale sweep
 │
 ├── references/
 │   └── TestFunctionImplicitUsageProvider.kt  # tests/classes are never "unused"
@@ -625,7 +626,10 @@ Non-obvious constraints already paid for in blood — read before touching the r
   known only to `createPathMapper` (the console's translation), so every host ↔ interpreter path goes through
   `PhpToolLauncher`, which falls back to it and to the command's own `getPathProcessor`. The IDE system dir is in none,
   so a directory Infection reads from there is staged under the project's `.idea`, else under the working directory:
-  a container may mount only part of the project.
+  a container may mount only part of the project. Both builds stage through `TestoToolStaging`: the launch that made a
+  copy releases it, and every mutation run sweeps copies no launch of the session holds once they are older than
+  `TestoRunStore.INCOMPLETE_GRACE_MS` (a session that ended mid-run, a stop never confirmed). A copy is dated by its
+  name, the launch's start in epoch millis, else by its modification time.
 - **Infection's stream is not the SM runner's.** `TestoMutationStream` reads it: a mutant's `testStdOut` has no
   `nodeId`, and its offsets count bytes (the end one is the node's last byte). The stream carries a mutant's code only
   when it escaped; everything else comes from the `--logger-text` report at `--log-verbosity=all`, whose diff has no

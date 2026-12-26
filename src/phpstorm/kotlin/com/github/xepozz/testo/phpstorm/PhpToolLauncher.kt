@@ -5,7 +5,7 @@ import com.intellij.execution.ExecutionException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.PathMappingSettings
-import com.intellij.openapi.util.io.NioFiles
+import com.github.xepozz.testo.php.TestoToolStaging
 import com.jetbrains.php.config.commandLine.PhpCommandLinePathProcessor
 import com.jetbrains.php.config.commandLine.PhpCommandSettings
 import com.jetbrains.php.config.commandLine.PhpCommandSettingsBuilder
@@ -13,7 +13,6 @@ import com.jetbrains.php.config.interpreters.PhpInterpreter
 import com.jetbrains.php.run.PhpCommandLineSettings
 import com.jetbrains.php.run.remote.PhpRemoteInterpreterManager
 import com.jetbrains.php.util.pathmapper.PhpPathMapper
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -69,7 +68,7 @@ internal class PhpToolLauncher(private val project: Project, val interpreter: Ph
         mappings?.convertToRemote(localDir.toString())?.takeIf { it != localDir.toString() }
             ?.let { return SharedDirectory(it, null) }
 
-        return stage(localDir, stagingName, stagingRoots(project.basePath, workingDirectory)) { toMapped(it, command) }
+        return stage(localDir, stagingName, TestoToolStaging.roots(project.basePath, workingDirectory)) { toMapped(it, command) }
             ?: throw ExecutionException(
                 "The interpreter '${interpreter.name}' cannot see $localDir, nor the project's .idea or the working directory"
             )
@@ -119,39 +118,31 @@ internal class PhpToolLauncher(private val project: Project, val interpreter: Ph
     /** [path] is what the interpreter reads; [staging] is the project-local copy to delete afterwards, if one was made. */
     class SharedDirectory(val path: String, val staging: Path?) {
         fun release() {
-            val staging = staging ?: return
-            NioFiles.deleteRecursively(staging)
-            // The working directory's staging root is ours alone: nothing left in it but its .gitignore.
-            val root = staging.parent
-            runCatching {
-                if (Files.list(root).use { entries -> entries.allMatch { it.fileName.toString() == ".gitignore" } }) {
-                    NioFiles.deleteRecursively(root)
-                }
-            }
+            staging?.let(TestoToolStaging::release)
         }
     }
 
     companion object {
-        private const val STAGING_DIR = "staging"
-
-        /** Where a copy may go, in order: the project's `.idea`, then the working directory. */
-        fun stagingRoots(basePath: String?, workingDirectory: String?): List<Path> = listOfNotNull(
-            basePath?.let { Path.of(it, ".idea", "testo", STAGING_DIR) },
-            workingDirectory?.let { Path.of(it, ".testo-$STAGING_DIR") },
-        )
-
         /**
          * [localDir] copied under the first of [roots] that [toRemote] translates, or null when none is: the
          * translation is asked before anything is written.
          */
         fun stage(localDir: Path, stagingName: String, roots: List<Path>, toRemote: (String) -> String?): SharedDirectory? {
             for (root in roots) {
-                val staging = root.resolve(FileUtil.sanitizeFileName(stagingName))
-                val path = toRemote(staging.toString()) ?: continue
-                NioFiles.deleteRecursively(staging)
-                FileUtil.copyDir(localDir.toFile(), staging.toFile())
-                Files.writeString(root.resolve(".gitignore"), "*\n")
-                return SharedDirectory(path, staging)
+                if (toRemote(root.resolve(stagingName).toString()) == null) continue
+                val staging = TestoToolStaging.create(root, stagingName)
+                try {
+                    val path = toRemote(staging.toString())
+                    if (path == null) {
+                        TestoToolStaging.release(staging)
+                        continue
+                    }
+                    FileUtil.copyDir(localDir.toFile(), staging.toFile())
+                    return SharedDirectory(path, staging)
+                } catch (e: Throwable) {
+                    try { TestoToolStaging.release(staging) } catch (cleanup: Throwable) { e.addSuppressed(cleanup) }
+                    throw e
+                }
             }
             return null
         }
