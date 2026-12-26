@@ -213,6 +213,12 @@ class CommandBaselineTest : BasePlatformTestCase() {
         out.case("no executable") {
             run(configuration { scope = Scope.File; filePath = "$wd/tests/CalcTest.php" }, framework().apply { executablePath = "" })
         }
+        // What TestoDebugRunner asks for: the debugger's environment and the debug flag, the same Testo arguments.
+        out.case("debug: method run") {
+            val configuration = configuration { scope = Scope.Method; filePath = "$wd/tests/CalcTest.php"; methodName = "med:3:0" }
+            val env = mutableMapOf<String?, String?>("XDEBUG_SESSION" to "baseline")
+            commandLineOf(configuration.createCommand(interpreter, env, mutableListOf(), framework(), true), configuration)
+        }
         Baselines.assertMatches("command-run", out.toString())
     }
 

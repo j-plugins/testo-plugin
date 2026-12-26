@@ -199,3 +199,24 @@
   error: ExecutionException: Testo cannot run '/elsewhere/tests/CalcTest.php': it is outside the working directory '<wd>'
 == no executable
   error: ExecutionException: Path to Testo for local machine is not configured. You can fix it at "PHP|Testo"
+== debug: method run
+  commandLine=<php-dir>/php -dxdebug.remote_enable=1 -dxdebug.remote_mode=req -dxdebug.remote_port=9003 -dxdebug.remote_host=127.0.0.1 -dxdebug.mode=debug -dxdebug.client_port=9003 -dxdebug.client_host=127.0.0.1 <wd>/vendor/bin/testo run -q -n --teamcity --log-html=<system>/testo/reports/<project-hash>/Baseline/report.html --log-junit=<system>/testo/reports/<project-hash>/Baseline/junit.xml --path tests/CalcTest.php --filter med:3:0
+  cwd=<wd>
+  arg=-dxdebug.remote_enable=1
+  arg=-dxdebug.remote_mode=req
+  arg=-dxdebug.remote_port=9003
+  arg=-dxdebug.remote_host=127.0.0.1
+  arg=-dxdebug.mode=debug
+  arg=-dxdebug.client_port=9003
+  arg=-dxdebug.client_host=127.0.0.1
+  arg=<wd>/vendor/bin/testo
+  arg=run
+  arg=-q
+  arg=-n
+  arg=--teamcity
+  arg=--log-html=<system>/testo/reports/<project-hash>/Baseline/report.html
+  arg=--log-junit=<system>/testo/reports/<project-hash>/Baseline/junit.xml
+  arg=--path
+  arg=tests/CalcTest.php
+  arg=--filter
+  arg=med:3:0
