@@ -53,6 +53,8 @@ class TestoFrameworkType : PhpTestFrameworkType {
             PhpTestArguments.Refuse("Testo runs through its own run configuration.")
     }
 
+    // No methodTemplateName: PHP for OpenIDE's Generate → Test Method reaches a framework only through a descriptor
+    // that claims the class, and this one claims none, so TestoGenerateTestMethodAction stays the only entry.
     override val newTest: PhpTestCreateInfo
         get() = PhpTestCreateInfo("Testo Test", TestoIcons.TESTO, TEMPLATE)
 
