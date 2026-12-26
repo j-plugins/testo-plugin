@@ -21,6 +21,15 @@ class TestoReplayConfigurationTest : BasePlatformTestCase() {
         val rerunFailed get() = result.restartActions.single() as AbstractRerunFailedTestsAction
     }
 
+    // The public accessor exists only from 262; 252 has the same profile behind the protected getRunProfile.
+    private fun runProfileOf(action: AbstractRerunFailedTestsAction, environment: ExecutionEnvironment): Any? {
+        val method = listOf("getRunProfileTestAccessor", "getRunProfile").firstNotNullOf { name ->
+            runCatching { AbstractRerunFailedTestsAction::class.java.getDeclaredMethod(name, ExecutionEnvironment::class.java) }.getOrNull()
+        }
+        method.isAccessible = true
+        return method.invoke(action, environment)
+    }
+
     private fun replay(archived: TestoConfiguration): Replayed {
         val replay = TestoRunReplayProfile(project, Path.of("run"), TestoRunManifest().withConfiguration(archived))
         val executor = DefaultRunExecutor.getRunExecutorInstance()
@@ -39,7 +48,7 @@ class TestoReplayConfigurationTest : BasePlatformTestCase() {
         failed.setStarted()
         failed.setTestFailed("boom", null, false)
 
-        val rerun = replayed.rerunFailed.getRunProfileTestAccessor(replayed.environment)
+        val rerun = runProfileOf(replayed.rerunFailed, replayed.environment)
 
         val configuration = (rerun as WrappingRunConfiguration<*>).peer as TestoConfiguration
         assertEquals("-q --teamcity --stop-on-failure", configuration.selection.testRunnerOptions)
