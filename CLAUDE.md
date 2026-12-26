@@ -801,7 +801,7 @@ The test task canonicalizes its temporary directory so VFS and filesystem paths 
 
 - **build.yml** (push to `main`, all PRs): `buildPlugin`, `check` (Kover XML → Codecov), Qodana
   (`--within-docker=false`, off the restored Gradle cache) and `verifyPlugin` run in parallel, then release PR → publish. Build and verify run for 252, 262 and `openide`; tests for 262 and `openide`
-  on Ubuntu and Windows, and a failure on either fails the run.
+  on Ubuntu and Windows, and for 252 on Ubuntu; a failure on any fails the run. Only 262's Ubuntu coverage goes to Codecov.
   Gradle provisions the OpenIDE variant's Java 25 toolchain itself. A run on `main` is never cancelled by the next
   push: it may be mid-publish.
 - **Release PR** (`build.yml` job, on `main`): a `pluginVersion` whose `## [version]` section is on `main` and has no
