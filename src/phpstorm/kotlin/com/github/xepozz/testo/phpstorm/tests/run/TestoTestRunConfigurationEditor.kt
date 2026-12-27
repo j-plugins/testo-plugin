@@ -18,7 +18,10 @@ import com.intellij.util.ui.UIUtil
 import com.intellij.uiDesigner.core.GridConstraints
 import com.intellij.uiDesigner.core.GridLayoutManager
 import com.jetbrains.php.PhpBundle
-import com.jetbrains.php.phpunit.coverage.PhpUnitCoverageEngine.CoverageEngine
+import com.github.xepozz.testo.launch.TestoCoverageDriver
+import com.github.xepozz.testo.launch.TestoTurbocov
+import com.github.xepozz.testo.phpstorm.coverageDriver
+import com.github.xepozz.testo.phpstorm.setCoverageDriver
 import com.jetbrains.php.testFramework.run.PhpTestRunConfigurationEditor
 import java.awt.Component
 import java.awt.Container
@@ -56,14 +59,8 @@ class TestoTestRunConfigurationEditor(
         isEnabled = false
         toolTipText = "Not supported by Testo yet"
     }
-    private val coverageEngineField = ComboBox(SUPPORTED_COVERAGE_ENGINES.toTypedArray()).apply {
-        renderer = SimpleListCellRenderer.create("") { engine ->
-            when (engine) {
-                CoverageEngine.XDEBUG -> "Xdebug"
-                CoverageEngine.PCOV -> "PCOV"
-                else -> engine?.name ?: ""
-            }
-        }
+    private val coverageEngineField = ComboBox(SUPPORTED_COVERAGE_DRIVERS.toTypedArray()).apply {
+        renderer = SimpleListCellRenderer.create("") { driver -> driver?.displayName.orEmpty() }
     }
     private val htmlReportBox = JBCheckBox("HTML")
     private val junitReportBox = JBCheckBox("JUnit")
@@ -72,6 +69,7 @@ class TestoTestRunConfigurationEditor(
     private val coverageXmlBox = JBCheckBox("coverage-xml")
     private val coverageLevelField = ComboBox(TestoRunnerSettings.COVERAGE_LEVELS.toTypedArray())
     private val coverageOptionsField = JBTextField()
+    private val turbocovCollectPathsField = JBTextField()
     private val infectionScopeField = ComboBox(TestoRunnerSettings.INFECTION_SCOPES.toTypedArray()).apply {
         renderer = SimpleListCellRenderer.create("") { scope ->
             when (scope) {
@@ -176,7 +174,7 @@ class TestoTestRunConfigurationEditor(
                 cell(coverageLevelField)
             }
                 .layout(RowLayout.PARENT_GRID)
-                .rowComment("--coverage-level=<line|branch|path>; auto leaves it to testo.php, or collects branches when Xdebug and Cobertura or Clover are on. Branch and path need Xdebug")
+                .rowComment("--coverage-level=<line|branch|path>; auto leaves it to testo.php, or collects branches when Xdebug or turbocov and Cobertura or Clover are on. Branch and path need Xdebug or turbocov")
 
             row {
                 label("Reports")
@@ -196,6 +194,15 @@ class TestoTestRunConfigurationEditor(
             }
                 .layout(RowLayout.PARENT_GRID)
                 .rowComment("Arguments added to Coverage runs only, e.g. --coverage-level=branch. The default keeps benchmarks out of coverage")
+
+            row {
+                label("turbocov collect paths")
+                    .gap(RightGap.COLUMNS)
+                cell(turbocovCollectPathsField)
+                    .align(AlignX.FILL)
+            }
+                .layout(RowLayout.PARENT_GRID)
+                .rowComment(TestoTurbocov.COLLECT_PATHS_HINT)
         }
 
         group("Mutation Testing (Infection)") {
@@ -273,6 +280,7 @@ class TestoTestRunConfigurationEditor(
         groupField.addChangeListener(listener)
         excludeGroupField.addChangeListener(listener)
         coverageOptionsField.document.addDocumentListener(documentAdapter)
+        turbocovCollectPathsField.document.addDocumentListener(documentAdapter)
         infectionGitDiffBaseField.document.addDocumentListener(documentAdapter)
         infectionMutatorsField.document.addDocumentListener(documentAdapter)
         infectionStaticAnalysisField.addActionListener { listener() }
@@ -303,12 +311,13 @@ class TestoTestRunConfigurationEditor(
                 || (parallelField.value as Int) != runner.parallel
                 || htmlReportBox.isSelected != runner.logHtml
                 || junitReportBox.isSelected != runner.logJunit
-                || coverageEngineField.selectedItem != runner.coverageEngine
+                || coverageEngineField.selectedItem != runner.coverageDriver()
                 || coverageCloverBox.isSelected != runner.coverageClover
                 || coverageCoberturaBox.isSelected != runner.coverageCobertura
                 || coverageXmlBox.isSelected != runner.coverageXml
                 || coverageLevelField.selectedItem != runner.coverageLevel
                 || coverageOptionsField.text != runner.coverageOptions
+                || turbocovCollectPathsField.text.trim() != runner.turbocovCollectPaths
                 || infectionScopeField.selectedItem != runner.infectionScope
                 || infectionGitDiffBaseField.text != runner.infectionGitDiffBase
                 || infectionThreads() != runner.infectionThreads
@@ -330,12 +339,13 @@ class TestoTestRunConfigurationEditor(
         parallelField.value = runnerSettings.parallel
         htmlReportBox.isSelected = runnerSettings.logHtml
         junitReportBox.isSelected = runnerSettings.logJunit
-        coverageEngineField.selectedItem = runnerSettings.coverageEngine
+        coverageEngineField.selectedItem = runnerSettings.coverageDriver()
         coverageCloverBox.isSelected = runnerSettings.coverageClover
         coverageCoberturaBox.isSelected = runnerSettings.coverageCobertura
         coverageXmlBox.isSelected = runnerSettings.coverageXml
         coverageLevelField.selectedItem = runnerSettings.coverageLevel
         coverageOptionsField.text = runnerSettings.coverageOptions
+        turbocovCollectPathsField.text = runnerSettings.turbocovCollectPaths
         infectionScopeField.selectedItem = runnerSettings.infectionScope
         infectionGitDiffBaseField.text = runnerSettings.infectionGitDiffBase
         infectionThreadsField.selectedItem = runnerSettings.infectionThreads
@@ -373,13 +383,14 @@ class TestoTestRunConfigurationEditor(
         runnerSettings.parallel = parallelField.value as? Int ?: 1
         runnerSettings.logHtml = htmlReportBox.isSelected
         runnerSettings.logJunit = junitReportBox.isSelected
-        runnerSettings.coverageEngine = coverageEngineField.selectedItem as? CoverageEngine ?: CoverageEngine.XDEBUG
+        runnerSettings.setCoverageDriver(coverageEngineField.selectedItem as? TestoCoverageDriver ?: TestoCoverageDriver.XDEBUG)
         runnerSettings.coverageClover = coverageCloverBox.isSelected
         runnerSettings.coverageCobertura = coverageCoberturaBox.isSelected
         runnerSettings.coverageXml = coverageXmlBox.isSelected
         runnerSettings.coverageLevel = coverageLevelField.selectedItem as? String
             ?: TestoRunnerSettings.COVERAGE_LEVEL_AUTO
         runnerSettings.coverageOptions = coverageOptionsField.text
+        runnerSettings.turbocovCollectPaths = turbocovCollectPathsField.text.trim()
         runnerSettings.infectionScope = infectionScopeField.selectedItem as? String ?: TestoRunnerSettings.INFECTION_SCOPE_COVERED
         runnerSettings.infectionGitDiffBase = infectionGitDiffBaseField.text
         runnerSettings.infectionThreads = infectionThreads()
@@ -439,7 +450,7 @@ class TestoTestRunConfigurationEditor(
     )
 
     companion object {
-        val SUPPORTED_COVERAGE_ENGINES: List<CoverageEngine> = listOf(CoverageEngine.XDEBUG, CoverageEngine.PCOV)
+        val SUPPORTED_COVERAGE_DRIVERS: List<TestoCoverageDriver> = TestoCoverageDriver.SELECTABLE
 
         private const val PARALLEL_LABEL = "Parallel (0 = auto)"
     }

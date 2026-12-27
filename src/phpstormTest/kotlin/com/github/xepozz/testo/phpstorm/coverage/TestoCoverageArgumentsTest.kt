@@ -2,6 +2,9 @@ package com.github.xepozz.testo.phpstorm.coverage
 
 import com.github.xepozz.testo.coverage.flagLocalDataFiles
 import com.github.xepozz.testo.coverage.format.CoverageFormat
+import com.github.xepozz.testo.launch.TestoCoverageDriver
+import com.github.xepozz.testo.launch.TestoCoverageExtensionCheck
+import com.github.xepozz.testo.phpstorm.setCoverageDriver
 import com.github.xepozz.testo.phpstorm.tests.run.TestoRunnerSettings
 import com.jetbrains.php.phpunit.coverage.PhpUnitCoverageEngine.CoverageEngine
 import org.junit.Assert.assertEquals
@@ -120,6 +123,27 @@ class TestoCoverageArgumentsTest : TestoCoverageProgramRunner() {
         val settings = TestoRunnerSettings(coverageLevel = "line")
 
         assertEquals(listOf("--coverage-level=line", "--type=!bench"), extraCoverageArguments(settings))
+    }
+
+    @Test
+    fun turbocovIsCheckedAgainstTheStoredExtensions() {
+        assertEquals(TestoCoverageExtensionCheck.Ready, checkTurbocov("PHP 8.4", setOf("Core", "turbocov")))
+        assertTrue(checkTurbocov("PHP 8.4", setOf("Core")) is TestoCoverageExtensionCheck.Refused)
+        assertTrue(checkTurbocov("PHP 8.4", setOf("turbocov", "pcov")) is TestoCoverageExtensionCheck.Warned)
+    }
+
+    @Test
+    fun turbocovWithoutAStoredPhpinfoRunsWithAWarning() {
+        val check = checkTurbocov("PHP 8.4", null)
+
+        check as TestoCoverageExtensionCheck.Warned
+        assertTrue(check.message, check.message.contains("could not check whether turbocov is loaded in PHP 8.4"))
+    }
+
+    @Test
+    fun turbocovCollectsBranchesOnAutoLikeXdebug() {
+        val settings = TestoRunnerSettings(coverageClover = true).apply { setCoverageDriver(TestoCoverageDriver.TURBOCOV) }
+        assertEquals(listOf("--coverage-level=branch", "--type=!bench"), extraCoverageArguments(settings))
     }
 
     @Test

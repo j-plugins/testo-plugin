@@ -65,7 +65,11 @@ internal class TestoLaunch(
         fallback = { project.basePath },
     ) ?: throw ExecutionException("Cannot run Testo: the project has no directory to run in.")
 
-    private fun localConfigurationFile(): String? {
+    /** Arguments to php itself the configuration gives, as written. */
+    val interpreterOptions: String get() = options.interpreterOptions.orEmpty()
+
+    /** The configuration file as a host path, or null when there is none or it is a container path no mapping reaches. */
+    fun localConfigurationFile(): String? {
         val path = configFile ?: return null
         val host = FileUtil.toSystemIndependentName(environment.toHost(path))
         val original = FileUtil.toSystemIndependentName(path)

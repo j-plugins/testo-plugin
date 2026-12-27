@@ -27,6 +27,9 @@ object Baselines {
         appendLine("  dataProviderIndex=${settings.dataProviderIndex}")
         appendLine("  dataSetIndex=${settings.dataSetIndex}")
         appendLine("  coverageEngine=${settings.coverageEngine}")
+        // Only when set, so the baselines written before the field existed still hold.
+        if (settings.coverageDriver.isNotEmpty()) appendLine("  coverageDriver=${settings.coverageDriver}")
+        if (settings.turbocovCollectPaths.isNotEmpty()) appendLine("  turbocovCollectPaths=${settings.turbocovCollectPaths}")
         appendLine("  coverage=[clover=${settings.coverageClover}, cobertura=${settings.coverageCobertura}, xml=${settings.coverageXml}]")
         appendLine("  coverageLevel=${settings.coverageLevel}")
         appendLine("  coverageOptions=${settings.coverageOptions}")

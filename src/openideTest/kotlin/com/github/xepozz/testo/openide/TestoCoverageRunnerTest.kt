@@ -4,6 +4,7 @@ import com.github.xepozz.testo.launch.TestoCoverageArguments
 import com.github.xepozz.testo.launch.TestoCoverageDriver
 import com.github.xepozz.testo.launch.TestoScope
 import com.github.xepozz.testo.openide.coverage.TestoCoverageProgramRunner
+import com.github.xepozz.testo.openide.tests.run.TestoLaunch
 import com.github.xepozz.testo.openide.tests.run.TestoRunConfiguration
 import com.github.xepozz.testo.openide.tests.run.TestoRunConfigurationType
 import com.intellij.execution.ExecutionException
@@ -22,12 +23,17 @@ import java.nio.file.Path
 /** A Coverage run: the driver switched on, the reports where the IDE reads them, and what refuses it before start. */
 class TestoCoverageRunnerTest : BasePlatformTestCase() {
     private lateinit var defaultEnvironment: (com.intellij.openapi.project.Project) -> PhpLaunchEnvironment
+    private lateinit var defaultIniProbe: (TestoLaunch) -> String?
+    /** What the interpreter's php.ini sets `turbocov.collect_paths` to, as the probe reads it. */
+    private var iniCollectPaths: String? = null
     private lateinit var app: File
     private lateinit var coverage: File
 
     override fun setUp() {
         super.setUp()
         defaultEnvironment = TestoRunConfiguration.environmentProvider
+        defaultIniProbe = TestoCoverageProgramRunner.iniProbe
+        TestoCoverageProgramRunner.iniProbe = { iniCollectPaths }
         app = FileUtil.createTempDirectory("testo-coverage-app", null)
         File(app, "vendor/bin/testo").apply { parentFile.mkdirs(); writeText("#!/usr/bin/env php\n") }
         coverage = FileUtil.createTempDirectory("testo-coverage", null)
@@ -36,6 +42,7 @@ class TestoCoverageRunnerTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             TestoRunConfiguration.environmentProvider = defaultEnvironment
+            TestoCoverageProgramRunner.iniProbe = defaultIniProbe
         } finally {
             super.tearDown()
         }
@@ -47,6 +54,7 @@ class TestoCoverageRunnerTest : BasePlatformTestCase() {
     private fun covered(
         driver: TestoCoverageDriver,
         environment: PhpLaunchEnvironment = FakeLaunchEnvironment(modules = setOf("core", "xdebug", "pcov")),
+        setup: TestoRunConfiguration.() -> Unit = {},
     ): TestoCoverageProgramRunner.Covered {
         TestoRunConfiguration.environmentProvider = { environment }
         val configuration = TestoRunConfigurationType.instance().createTemplateConfiguration(project).apply {
@@ -59,6 +67,7 @@ class TestoCoverageRunnerTest : BasePlatformTestCase() {
                 coverageDriver = driver
                 logHtml = false
             }
+            setup()
         }
         return TestoCoverageProgramRunner.prepare(configuration, localCoverage) { NopProcessHandler() }
     }
@@ -75,6 +84,83 @@ class TestoCoverageRunnerTest : BasePlatformTestCase() {
 
         assertEquals("-dpcov.enabled=1", command.parametersList.list.first())
         assertNull(command.environment["XDEBUG_MODE"])
+    }
+
+    fun testTurbocovRunsWithNeitherPcovNorXdebugSwitchedOn() {
+        val covered = covered(TestoCoverageDriver.TURBOCOV, FakeLaunchEnvironment(modules = setOf("core", "turbocov")))
+        val command = covered.run.command
+
+        assertNull(command.environment["XDEBUG_MODE"])
+        assertFalse(command.parametersList.list.any { it.startsWith("-dpcov.") })
+        assertNull(covered.unverifiedExtension)
+    }
+
+    fun testTurbocovMissingRefusesTheRun() {
+        val refusal = thrown<ExecutionException> {
+            covered(TestoCoverageDriver.TURBOCOV, FakeLaunchEnvironment(modules = setOf("core", "pcov")))
+        }
+        assertTrue(refusal.message, refusal.message!!.contains("turbocov is not loaded in the PHP of fake"))
+    }
+
+    fun testXdebugBesideTurbocovRunsWithAWarning() {
+        val warning = covered(TestoCoverageDriver.TURBOCOV, FakeLaunchEnvironment(modules = setOf("turbocov", "xdebug")))
+            .unverifiedExtension!!
+        assertTrue(warning, warning.contains("Xdebug loaded next to turbocov"))
+    }
+
+    private val turbocov get() = FakeLaunchEnvironment(modules = setOf("core", "turbocov"))
+
+    private fun turbocovSettings(
+        environment: PhpLaunchEnvironment = turbocov,
+        setup: TestoRunConfiguration.() -> Unit = {},
+    ): List<String> = covered(TestoCoverageDriver.TURBOCOV, environment, setup).run.command.parametersList.list
+        .filter { it.startsWith("-dturbocov.") }
+
+    fun testTurbocovCollectsTheSrcOfTestoPhpAndBranchesForCobertura() {
+        File(app, "testo.php").writeText("<?php return new ApplicationConfig(src: [__DIR__ . '/src', 'lib']);")
+
+        assertEquals(
+            listOf("-dturbocov.branches=1", "-dturbocov.collect_paths=$wd/src:$wd/lib"),
+            turbocovSettings(),
+        )
+    }
+
+    fun testTurbocovCollectPathsAreAsTheEnvironmentSeesThem() {
+        File(app, "testo.php").writeText("<?php return new ApplicationConfig(src: ['src']);")
+        val docker = FakeLaunchEnvironment(modules = setOf("turbocov"), mappings = mapOf(wd to "/app"))
+
+        assertTrue(turbocovSettings(docker).contains("-dturbocov.collect_paths=/app/src"))
+    }
+
+    fun testWithoutSrcTurbocovCollectsTheWorkingDirectory() {
+        assertTrue(turbocovSettings().contains("-dturbocov.collect_paths=$wd"))
+    }
+
+    fun testTheFieldIsPassedAsWrittenEvenWhenTheInterpreterSetsTheSetting() {
+        iniCollectPaths = "/etc/src"
+
+        val settings = turbocovSettings {
+            selection = selection.apply { turbocovCollectPaths = "/app/a:/app/b"; coverageLevel = "line" }
+        }
+        assertEquals(listOf("-dturbocov.collect_paths=/app/a:/app/b"), settings)
+    }
+
+    fun testCollectPathsAreLeftToTheInterpreterWhoseIniSetsThem() {
+        iniCollectPaths = "/etc/src"
+
+        assertEquals(listOf("-dturbocov.branches=1"), turbocovSettings())
+    }
+
+    fun testCollectPathsAreLeftToInterpreterOptionsThatSetThem() {
+        val settings = turbocovSettings { options.interpreterOptions = "-d turbocov.collect_paths=/opt/src" }
+
+        assertFalse(settings.any { it.startsWith("-dturbocov.collect_paths") })
+    }
+
+    fun testOnlyTurbocovGetsTurbocovSettings() {
+        val command = covered(TestoCoverageDriver.PCOV).run.command
+
+        assertFalse(command.parametersList.list.any { it.startsWith("-dturbocov.") })
     }
 
     fun testTheReportFlagsAreTheCoreOnes() {

@@ -41,7 +41,8 @@ class TestoSavedConfiguration(
             runner.attributes.any { it.name !in RUNNER_ATTRIBUTES } ||
                 runner.children.any { !it.isRunnerField() } ||
                 runner.getAttributeValue("scope")?.let { it !in SCOPES.values } == true ||
-                savedOption(runner, "coverageEngine")?.let { coverageDriverOf(it) == null } == true
+                savedOption(runner, "coverageEngine")?.let { coverageDriverOf(it) == null } == true ||
+                runner.getAttributeValue(COVERAGE_DRIVER)?.let { it != TURBOCOV } == true
             )
         val absent = s.copy(rerunFilters = emptyList()) == ABSENT && launch.binaryPath.isEmpty() && launch.interpreterId.isEmpty()
         if (absent && !foreign) return null
@@ -73,8 +74,13 @@ class TestoSavedConfiguration(
         attribute("coverage_clover", s.coverageClover, DEFAULTS.coverageClover)
         attribute("coverage_cobertura", s.coverageCobertura, DEFAULTS.coverageCobertura)
         attribute("coverage_xml", s.coverageXml, DEFAULTS.coverageXml)
+        // A driver of a newer build reads as the engine beside it; unless the driver was changed here, it is kept.
+        val unknownDriver = runner?.getAttributeValue(COVERAGE_DRIVER)
+            ?.takeIf { it != TURBOCOV && s.coverageDriver == readDriver(runner) }
+        attribute(COVERAGE_DRIVER, if (s.coverageDriver == TestoCoverageDriver.TURBOCOV) TURBOCOV else unknownDriver, null)
         attribute("coverage_level", s.coverageLevel, DEFAULTS.coverageLevel)
         attribute("coverage_options", s.coverageOptions, DEFAULTS.coverageOptions)
+        attribute("turbocov_collect_paths", s.turbocovCollectPaths, DEFAULTS.turbocovCollectPaths)
         attribute("log_html", s.logHtml, DEFAULTS.logHtml)
         attribute("log_junit", s.logJunit, DEFAULTS.logJunit)
         attribute("infection_scope", s.infectionScope, DEFAULTS.infectionScope)
@@ -90,12 +96,15 @@ class TestoSavedConfiguration(
         attribute("interpreter_id", launch.interpreterId, "")
         runner?.attributes?.filter { it.name !in RUNNER_ATTRIBUTES }?.forEach { element.setAttribute(it.clone()) }
 
-        // Kept like an unknown scope: an engine of a newer build reads as the default.
-        val unknownEngine = runner?.let { savedOption(it, "coverageEngine") }
-            ?.takeIf { coverageDriverOf(it) == null && s.coverageDriver == DEFAULTS.coverageDriver }
+        // Kept like an unknown scope: an engine of a newer build reads as the default. Under turbocov the engine stays
+        // as it was: it is what PhpStorm's engine list shows beside the driver.
+        val keptEngine = runner?.let { savedOption(it, "coverageEngine") }?.takeIf {
+            s.coverageDriver == TestoCoverageDriver.TURBOCOV ||
+                coverageDriverOf(it) == null && s.coverageDriver == DEFAULTS.coverageDriver
+        }
         option(
             "coverageEngine",
-            unknownEngine ?: COVERAGE_DRIVERS.getValue(s.coverageDriver),
+            keptEngine ?: COVERAGE_DRIVERS[s.coverageDriver] ?: COVERAGE_DRIVERS.getValue(DEFAULTS.coverageDriver),
             COVERAGE_DRIVERS.getValue(DEFAULTS.coverageDriver),
         )
         option("dataProviderIndex", s.dataProviderIndex, DEFAULTS.dataProviderIndex)
@@ -172,6 +181,11 @@ class TestoSavedConfiguration(
             TestoScope.CONFIGURATION_FILE to "ConfigurationFile",
         )
 
+        /** Names a driver PhpStorm's engine list lacks; `coverageEngine` beside it still holds one of that list. */
+        const val COVERAGE_DRIVER = "coverage_driver"
+        const val TURBOCOV = "turbocov"
+
+        /** The values of `coverageEngine`: PhpStorm's engine list as its serializer writes it. */
         private val COVERAGE_DRIVERS = mapOf(
             TestoCoverageDriver.XDEBUG to "XDebug",
             TestoCoverageDriver.PCOV to "PCov",
@@ -181,7 +195,7 @@ class TestoSavedConfiguration(
         private val RUNNER_ATTRIBUTES = setOf(
             "configuration_file", "directory", "file", "method", "scope", "selected_type", "options",
             "use_alternative_configuration_file", "command", "parallel", "coverage_clover", "coverage_cobertura",
-            "coverage_xml", "coverage_level", "coverage_options", "log_html", "log_junit", "infection_scope",
+            "coverage_xml", "coverage_driver", "coverage_level", "coverage_options", "turbocov_collect_paths", "log_html", "log_junit", "infection_scope",
             "infection_git_diff_base", "infection_threads", "infection_only_covering_test_cases",
             "infection_with_uncovered", "infection_timeouts_as_escaped", "infection_mutators",
             "infection_static_analysis_tool", "infection_options", "binary", "interpreter_id",
@@ -199,6 +213,11 @@ class TestoSavedConfiguration(
 
         private fun coverageDriverOf(saved: String): TestoCoverageDriver? =
             COVERAGE_DRIVERS.entries.firstOrNull { it.value.equals(saved, true) || it.key.name.equals(saved, true) }?.key
+
+        private fun readDriver(runner: Element): TestoCoverageDriver = when {
+            runner.getAttributeValue(COVERAGE_DRIVER) == TURBOCOV -> TestoCoverageDriver.TURBOCOV
+            else -> savedOption(runner, "coverageEngine")?.let(::coverageDriverOf) ?: DEFAULTS.coverageDriver
+        }
 
         private val COMMAND_LINE_ATTRIBUTES = listOf("parameters", "pass_parent_envs", "workingDirectory")
 
@@ -238,12 +257,13 @@ class TestoSavedConfiguration(
                 excludeGroups = names(string("exclude_group")) ?: list("exclude_groups"),
                 dataProviderIndex = option("dataProviderIndex")?.toIntOrNull() ?: DEFAULTS.dataProviderIndex,
                 dataSetIndex = option("dataSetIndex")?.toIntOrNull() ?: DEFAULTS.dataSetIndex,
-                coverageDriver = option("coverageEngine")?.let(::coverageDriverOf) ?: DEFAULTS.coverageDriver,
+                coverageDriver = readDriver(runner),
                 coverageClover = boolean("coverage_clover", DEFAULTS.coverageClover),
                 coverageCobertura = boolean("coverage_cobertura", DEFAULTS.coverageCobertura),
                 coverageXml = boolean("coverage_xml", DEFAULTS.coverageXml),
                 coverageLevel = string("coverage_level") ?: DEFAULTS.coverageLevel,
                 coverageOptions = string("coverage_options") ?: DEFAULTS.coverageOptions,
+                turbocovCollectPaths = string("turbocov_collect_paths").orEmpty(),
                 parallel = string("parallel")?.toIntOrNull() ?: DEFAULTS.parallel,
                 parallelTestingEnabled = option("parallelTestingEnabled")?.toBooleanStrictOrNull() ?: DEFAULTS.parallelTestingEnabled,
                 logHtml = boolean("log_html", DEFAULTS.logHtml),

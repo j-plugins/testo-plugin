@@ -171,6 +171,44 @@ class TestoSavedConfigurationTest : TestCase() {
         assertTrue(changed, changed.contains("""<option name="coverageEngine" value="PCov" />"""))
     }
 
+    fun testTurbocovIsSavedBesideTheEngineItCannotBeAValueOf() {
+        val written = rewrite(
+            TestoSavedConfiguration.readFrom(JDOMUtil.load("<configuration />")).let {
+                it.with(it.selection.copy(coverageDriver = TestoCoverageDriver.TURBOCOV), it.launch)
+            }
+        )
+
+        assertTrue(written, written.contains("""coverage_driver="turbocov""""))
+        assertFalse(written, written.contains("coverageEngine"))
+        assertEquals(TestoCoverageDriver.TURBOCOV, TestoSavedConfiguration.readFrom(JDOMUtil.load(written)).selection.coverageDriver)
+    }
+
+    fun testTurbocovKeepsTheEngineSavedBesideIt() {
+        val saved = TestoSavedConfiguration.readFrom(
+            JDOMUtil.load("""<configuration><TestoRunnerSettings><option name="coverageEngine" value="PCov" /></TestoRunnerSettings></configuration>""")
+        )
+
+        val turbocov = rewrite(saved.with(saved.selection.copy(coverageDriver = TestoCoverageDriver.TURBOCOV), saved.launch))
+        assertTrue(turbocov, turbocov.contains("""coverage_driver="turbocov""""))
+        assertTrue(turbocov, turbocov.contains("""<option name="coverageEngine" value="PCov" />"""))
+
+        val back = TestoSavedConfiguration.readFrom(JDOMUtil.load(turbocov))
+        val xdebug = rewrite(back.with(back.selection.copy(coverageDriver = TestoCoverageDriver.XDEBUG), back.launch))
+        assertFalse(xdebug, xdebug.contains("coverage_driver"))
+        assertFalse(xdebug, xdebug.contains("coverageEngine"))
+    }
+
+    fun testACoverageDriverOfANewerBuildIsKeptUnlessChangedHere() {
+        val saved = TestoSavedConfiguration.readFrom(
+            JDOMUtil.load("""<configuration><TestoRunnerSettings coverage_driver="future"><option name="coverageEngine" value="PCov" /></TestoRunnerSettings></configuration>""")
+        )
+        assertEquals(TestoCoverageDriver.PCOV, saved.selection.coverageDriver)
+
+        assertTrue(rewrite(saved).contains("""coverage_driver="future""""))
+        val changed = rewrite(saved.with(saved.selection.copy(coverageDriver = TestoCoverageDriver.XDEBUG), saved.launch))
+        assertFalse(changed, changed.contains("coverage_driver"))
+    }
+
     fun testCommandLineAttributesAreWrittenInTheSerializersOrder() {
         val saved = TestoSavedConfiguration.readFrom(
             JDOMUtil.load("""<configuration><CommandLine future="1" workingDirectory="/w" parameters="-d x=1" /></configuration>""")

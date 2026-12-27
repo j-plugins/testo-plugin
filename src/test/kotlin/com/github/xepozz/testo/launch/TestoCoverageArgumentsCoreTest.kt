@@ -38,6 +38,8 @@ class TestoCoverageArgumentsCoreTest {
     @Test
     fun autoLevelIsBranchOnlyWithXdebugAndABranchCarryingFormat() {
         assertNull(TestoCoverageArguments.level(TestoRunSelection(coverageDriver = TestoCoverageDriver.PCOV)))
+        assertEquals("branch", TestoCoverageArguments.level(TestoRunSelection(coverageDriver = TestoCoverageDriver.TURBOCOV)))
+        assertNull(TestoCoverageArguments.level(TestoRunSelection(coverageDriver = TestoCoverageDriver.TURBOCOV, coverageCobertura = false)))
         assertNull(TestoCoverageArguments.level(TestoRunSelection(coverageCobertura = false)))
         assertEquals("branch", TestoCoverageArguments.level(TestoRunSelection(coverageCobertura = false, coverageClover = true)))
         assertEquals("line", TestoCoverageArguments.level(TestoRunSelection(coverageLevel = "line", coverageDriver = TestoCoverageDriver.PCOV)))

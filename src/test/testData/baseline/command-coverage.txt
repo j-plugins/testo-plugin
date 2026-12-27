@@ -84,3 +84,41 @@
   arg=tests/CalcTest.php
   arg=--filter
   arg=med:3:0
+== turbocov, default formats, auto level
+  testoArguments=--coverage-cobertura=/work/coverage/Baseline@testo-cobertura.xml --coverage-xml=/work/coverage/Baseline@testo-coverage-xml --coverage-level=branch --type=!bench
+  commandLine=<php-dir>/php -dturbocov.branches=1 -dturbocov.collect_paths=<wd> <wd>/vendor/bin/testo run -q -n --teamcity --coverage-cobertura=/work/coverage/Baseline@testo-cobertura.xml --coverage-xml=/work/coverage/Baseline@testo-coverage-xml --coverage-level=branch --type=!bench --log-html=<system>/testo/reports/<project-hash>/Baseline/report.html --log-junit=<system>/testo/reports/<project-hash>/Baseline/junit.xml --path tests/CalcTest.php
+  cwd=<wd>
+  arg=-dturbocov.branches=1
+  arg=-dturbocov.collect_paths=<wd>
+  arg=<wd>/vendor/bin/testo
+  arg=run
+  arg=-q
+  arg=-n
+  arg=--teamcity
+  arg=--coverage-cobertura=/work/coverage/Baseline@testo-cobertura.xml
+  arg=--coverage-xml=/work/coverage/Baseline@testo-coverage-xml
+  arg=--coverage-level=branch
+  arg=--type=!bench
+  arg=--log-html=<system>/testo/reports/<project-hash>/Baseline/report.html
+  arg=--log-junit=<system>/testo/reports/<project-hash>/Baseline/junit.xml
+  arg=--path
+  arg=tests/CalcTest.php
+== turbocov, level path, own collect paths
+  testoArguments=--coverage-cobertura=/work/coverage/Baseline@testo-cobertura.xml --coverage-xml=/work/coverage/Baseline@testo-coverage-xml --coverage-level=path --type=!bench
+  commandLine=<php-dir>/php -dturbocov.branches=1 -dturbocov.collect_paths=/app/src:/app/lib <wd>/vendor/bin/testo run -q -n --teamcity --coverage-cobertura=/work/coverage/Baseline@testo-cobertura.xml --coverage-xml=/work/coverage/Baseline@testo-coverage-xml --coverage-level=path --type=!bench --log-html=<system>/testo/reports/<project-hash>/Baseline/report.html --log-junit=<system>/testo/reports/<project-hash>/Baseline/junit.xml --path tests/CalcTest.php
+  cwd=<wd>
+  arg=-dturbocov.branches=1
+  arg=-dturbocov.collect_paths=/app/src:/app/lib
+  arg=<wd>/vendor/bin/testo
+  arg=run
+  arg=-q
+  arg=-n
+  arg=--teamcity
+  arg=--coverage-cobertura=/work/coverage/Baseline@testo-cobertura.xml
+  arg=--coverage-xml=/work/coverage/Baseline@testo-coverage-xml
+  arg=--coverage-level=path
+  arg=--type=!bench
+  arg=--log-html=<system>/testo/reports/<project-hash>/Baseline/report.html
+  arg=--log-junit=<system>/testo/reports/<project-hash>/Baseline/junit.xml
+  arg=--path
+  arg=tests/CalcTest.php

@@ -75,6 +75,7 @@ class TestoRunConfiguration(
                 coverageXml = coverageXml,
                 coverageLevel = coverageLevel ?: TestoRunSelection.COVERAGE_LEVEL_AUTO,
                 coverageOptions = coverageOptions.orEmpty(),
+                turbocovCollectPaths = turbocovCollectPaths.orEmpty(),
                 parallel = parallel,
                 parallelTestingEnabled = parallelTestingEnabled,
                 logHtml = logHtml,
@@ -114,6 +115,7 @@ class TestoRunConfiguration(
             coverageXml = value.coverageXml
             coverageLevel = value.coverageLevel
             coverageOptions = value.coverageOptions
+            turbocovCollectPaths = value.turbocovCollectPaths
             parallel = value.parallel
             parallelTestingEnabled = value.parallelTestingEnabled
             logHtml = value.logHtml
@@ -272,7 +274,7 @@ class TestoRunConfiguration(
         logs.unreachable?.let { TestoUnreachableReportsNotice.getInstance(project).tell(environment.displayName, name, it) }
         val command = launch.commandLine(
             logReports,
-            phpArguments,
+            phpArguments + added.phpArguments,
             added.testoArguments,
             environmentVariables,
             added.reports.map { it.exposed },
@@ -284,10 +286,11 @@ class TestoRunConfiguration(
         return PreparedRun(launch, processHandler(command), command)
     }
 
-    /** What a runner adds to a run: Testo arguments and the reports they write. */
+    /** What a runner adds to a run: Testo arguments, the reports they write, and arguments to php itself. */
     internal class RunAddition(
         val testoArguments: List<String> = emptyList(),
         val reports: List<TestoLaunch.Report> = emptyList(),
+        val phpArguments: List<String> = emptyList(),
     )
 
     internal class PreparedRun(val launch: TestoLaunch, val handler: ProcessHandler, val command: GeneralCommandLine)

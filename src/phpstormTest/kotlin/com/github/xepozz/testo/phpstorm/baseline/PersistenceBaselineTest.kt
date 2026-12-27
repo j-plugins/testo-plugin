@@ -1,6 +1,10 @@
 package com.github.xepozz.testo.phpstorm.baseline
 
+import com.github.xepozz.testo.launch.TestoCoverageDriver
+import com.github.xepozz.testo.launch.TestoSavedConfiguration
 import com.github.xepozz.testo.phpstorm.coverage.TestoMutationProgramRunner
+import com.github.xepozz.testo.phpstorm.coverageDriver
+import com.github.xepozz.testo.phpstorm.setCoverageDriver
 import com.github.xepozz.testo.phpstorm.tests.run.TestoRunConfiguration
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -130,6 +134,29 @@ class PersistenceBaselineTest : BasePlatformTestCase() {
         val settings = restored.testoSettings.getTestoRunnerSettings()
         assertEquals(listOf("db"), settings.groups)
         assertFalse(settings.coverageXml)
+    }
+
+    // One .run.xml serves both builds: PhpStorm's serializer must write turbocov as the core reads and writes it.
+    fun testTurbocovIsSavedAsTheCoreWritesIt() {
+        val configuration = BaselineSettings.newConfiguration(project, "Turbocov")
+        configuration.testoSettings.getTestoRunnerSettings().apply {
+            coverageEngine = CoverageEngine.PCOV
+            setCoverageDriver(TestoCoverageDriver.TURBOCOV)
+            turbocovCollectPaths = "/app/src:/app/lib"
+        }
+        val xml = write(configuration)
+
+        val core = TestoSavedConfiguration.readFrom(JDOMUtil.load(xml))
+        assertEquals(TestoCoverageDriver.TURBOCOV, core.selection.coverageDriver)
+        assertEquals(xml, JDOMUtil.write(Element("configuration").also(core::writeTo)))
+
+        val restored = BaselineSettings.newConfiguration(project, "Restored")
+        restored.readExternal(JDOMUtil.load(xml))
+        val settings = restored.testoSettings.getTestoRunnerSettings()
+        assertEquals(TestoCoverageDriver.TURBOCOV, settings.coverageDriver())
+        assertEquals(CoverageEngine.PCOV, settings.coverageEngine)
+        assertEquals("/app/src:/app/lib", settings.turbocovCollectPaths)
+        assertEquals("/app/src:/app/lib", core.selection.turbocovCollectPaths)
     }
 
     // A run, a Rerun Failed Tests run and a mutation run all start from clone(), not from the configuration itself.

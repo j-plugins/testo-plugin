@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- turbocov as a coverage engine in the run configuration. A Coverage run with it refuses to start when the interpreter has no turbocov loaded, and warns when Xdebug or PCOV is loaded beside it.
+- turbocov collects branches as Xdebug does: on the automatic level with a Cobertura or Clover report, and on an explicit branch or path level.
+- A "turbocov collect paths" field in the run configuration. Left empty, turbocov collects the `src` paths of `testo.php`, else Testo's working directory, unless the interpreter sets `turbocov.collect_paths` itself.
+
 ### Fixed
 
 - The root node's Output tab shows what Testo prints outside a test, such as a PHP Fatal error with its stack trace and Testo's environment block.

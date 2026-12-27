@@ -1,6 +1,9 @@
 package com.github.xepozz.testo.phpstorm.baseline
 
+import com.github.xepozz.testo.launch.TestoCoverageDriver
 import com.github.xepozz.testo.phpstorm.coverage.TestoCoverageProgramRunner
+import com.github.xepozz.testo.phpstorm.coverageDriver
+import com.github.xepozz.testo.phpstorm.setCoverageDriver
 import com.github.xepozz.testo.phpstorm.tests.TestoFrameworkType
 import com.github.xepozz.testo.phpstorm.tests.run.TestoReportTarget
 import com.github.xepozz.testo.phpstorm.tests.run.TestoRunConfiguration
@@ -233,7 +236,7 @@ class CommandBaselineTest : BasePlatformTestCase() {
             else flags.zip(targets) { (format, _), target -> runner.coverageFlagFor(format, target.path) }
         val arguments = reportArguments + runner.extraCoverageArguments(settings)
         val header = normalise("testoArguments=${arguments.joinToString(" ")}")
-        if (settings.coverageEngine != CoverageEngine.PCOV) return header
+        if (settings.coverageDriver() == TestoCoverageDriver.XDEBUG) return header
         val command = runner.createTestoCoverageCommand(configuration, interpreter, arguments, localCoverage, localCoverage)
         return header + "\n" + commandLineOf(command, configuration)
     }
@@ -269,6 +272,17 @@ class CommandBaselineTest : BasePlatformTestCase() {
                 methodName = "med:3:0"
                 coverageEngine = CoverageEngine.PCOV
                 coverageOptions = ""
+            })
+        }
+        out.case("turbocov, default formats, auto level") {
+            coverage(configuration { file(); setCoverageDriver(TestoCoverageDriver.TURBOCOV) })
+        }
+        out.case("turbocov, level path, own collect paths") {
+            coverage(configuration {
+                file()
+                setCoverageDriver(TestoCoverageDriver.TURBOCOV)
+                coverageLevel = "path"
+                turbocovCollectPaths = "/app/src:/app/lib"
             })
         }
         Baselines.assertMatches("command-coverage", out.toString())

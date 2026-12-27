@@ -35,6 +35,11 @@ data class TestoRunSelection(
     var coverageXml: Boolean = true,
     var coverageLevel: String = COVERAGE_LEVEL_AUTO,
     var coverageOptions: String = DEFAULT_COVERAGE_OPTIONS,
+    /**
+     * `turbocov.collect_paths` of a turbocov run, as the interpreter reads it (`/app/src:/app/lib`, `@changed.txt`);
+     * empty derives it from testo.php ([TestoTurbocov.collectPaths]).
+     */
+    var turbocovCollectPaths: String = "",
     var parallel: Int = 1,
     var parallelTestingEnabled: Boolean = false,
     var logHtml: Boolean = true,
@@ -73,6 +78,7 @@ data class TestoRunSelection(
         coverageXml = other.coverageXml
         coverageLevel = other.coverageLevel
         coverageOptions = other.coverageOptions
+        turbocovCollectPaths = other.turbocovCollectPaths
         parallel = other.parallel
         parallelTestingEnabled = other.parallelTestingEnabled
         logHtml = other.logHtml
@@ -106,5 +112,18 @@ data class TestoRunSelection(
 /** What a run is narrowed to. */
 enum class TestoScope { TYPE, DIRECTORY, FILE, METHOD, CONFIGURATION_FILE }
 
-/** The extension that collects coverage. Testo's editor offers the first two; the third is only ever read back. */
-enum class TestoCoverageDriver { XDEBUG, PCOV, PHPDBG }
+/**
+ * The extension that collects coverage. The editors offer [XDEBUG], [PCOV] and [TURBOCOV]; [PHPDBG] is only ever read
+ * back. [TURBOCOV] has no counterpart in PhpStorm's engine list, so it is saved apart from it ([TestoSavedConfiguration]).
+ */
+enum class TestoCoverageDriver(val displayName: String) {
+    XDEBUG("Xdebug"),
+    PCOV("PCOV"),
+    PHPDBG("PHPDBG"),
+    TURBOCOV("turbocov");
+
+    companion object {
+        /** What the editors offer, in their order. */
+        val SELECTABLE: List<TestoCoverageDriver> = listOf(XDEBUG, PCOV, TURBOCOV)
+    }
+}
