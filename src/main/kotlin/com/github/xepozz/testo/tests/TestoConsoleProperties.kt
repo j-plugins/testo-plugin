@@ -4,6 +4,7 @@ import com.github.xepozz.testo.TestoBundle
 import com.github.xepozz.testo.launch.TestoReportLocation
 import com.github.xepozz.testo.php.TestoPathMapping
 import com.github.xepozz.testo.php.TestoPhp
+import com.github.xepozz.testo.tests.actions.TestoEditConfigurationAction
 import com.github.xepozz.testo.tests.console.ChannelOutputStore
 import com.github.xepozz.testo.tests.console.LogLevelFilter
 import com.github.xepozz.testo.tests.console.TestoMetadataStore
@@ -24,9 +25,13 @@ import com.intellij.execution.testframework.sm.runner.OutputToGeneralTestEventsC
 import com.intellij.execution.testframework.sm.runner.SMTRunnerConsoleProperties
 import com.intellij.execution.testframework.sm.runner.SMTestLocator
 import com.intellij.execution.testframework.sm.runner.SMTestProxy
+import com.intellij.openapi.actionSystem.Constraints
+import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.pom.Navigatable
+import javax.swing.JComponent
 
 /**
  * [paths] take the paths a run reports back to this machine; [testLocator] finds a results-tree node's source. Both
@@ -135,6 +140,22 @@ class TestoConsoleProperties(
 
     override fun getConfiguration(): com.intellij.execution.configurations.RunProfile =
         replayProfile ?: super.getConfiguration()
+
+    /** The configuration this tab's run was started with: the archived one on a history tab, the live one otherwise. */
+    fun runConfiguration(): RunConfiguration? =
+        (replayProfile as? com.github.xepozz.testo.runs.TestoRunReplayProfile)?.testoConfiguration
+            ?: super.getConfiguration() as? RunConfiguration
+
+    // The platform puts these into the ⋮ menu's *Test Runner Settings* submenu: the only part of that menu it opens.
+    override fun appendAdditionalActions(
+        actionGroup: DefaultActionGroup,
+        parent: JComponent,
+        target: TestConsoleProperties,
+    ) {
+        actionGroup.add(Separator.getInstance(), Constraints.FIRST)
+        actionGroup.add(TestoEditConfigurationAction(this), Constraints.FIRST)
+        super.appendAdditionalActions(actionGroup, parent, target)
+    }
 
     /** The archive this tab stands for: the one a history tab replays, or the one a live run is recorded into. */
     fun currentRunDir(): java.nio.file.Path? =
