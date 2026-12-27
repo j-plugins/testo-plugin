@@ -24,6 +24,7 @@ object TestoClasses {
 
     const val APPLICATION_CONFIG = "\\Testo\\Application\\Config\\ApplicationConfig"
     const val SUITE_CONFIG = "\\Testo\\Application\\Config\\SuiteConfig"
+    const val FINDER_CONFIG = "\\Testo\\Application\\Config\\FinderConfig"
 
     const val ASSERT = "\\Testo\\Assert"
     const val ASSERTION_EXCEPTION = "\\Testo\\Assert\\State\\Assertion\\AssertionException"

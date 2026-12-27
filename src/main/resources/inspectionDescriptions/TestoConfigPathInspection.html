@@ -1,0 +1,15 @@
+<html>
+<body>
+Reports a path that does not exist in the <code>include</code> or <code>exclude</code> list of
+<code>new FinderConfig</code>, or in the <code>location</code> list of <code>new SuiteConfig</code>.
+Testo stops before running any test with <em>File or directory not found</em> on such a path.
+<p>
+A string literal is resolved against the directory Testo runs in: the directory of <code>testo.php</code>,
+else the project the Testo executable belongs to, else the project root.
+After <code>__DIR__ .</code> it is resolved against the directory of the config file.
+An absolute path of a remote interpreter (Docker, WSL, SSH) is checked through the interpreter's path mappings;
+one that no mapping covers is not checked.
+Entries built from variables or calls are not checked.
+</p>
+</body>
+</html>

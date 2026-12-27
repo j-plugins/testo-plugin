@@ -35,6 +35,8 @@
     <extensions defaultExtensionNs="ru.openide.openphp">
         <testFrameworkType
                 implementation="com.github.xepozz.testo.openide.tests.TestoFrameworkType"/>
+        <phpStringReferenceContributor
+                implementation="com.github.xepozz.testo.openide.config.TestoConfigPathReferenceContributor"/>
     </extensions>
 
     <actions>

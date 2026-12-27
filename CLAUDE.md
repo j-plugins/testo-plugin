@@ -147,6 +147,12 @@ src/main/kotlin/com/github/xepozz/testo/
 │   ├── PsiUtil.kt                  # MEANINGFUL_ATTRIBUTES, ATTRIBUTE_GROUPS, attribute/yield ordering
 │   └── ExitStatementsVisitor.kt    # indexes yield/return statements inside a data provider
 │
+├── config/                         # paths of FinderConfig include/exclude and the SuiteConfig location list
+│   ├── TestoConfigPaths.kt         # TestoConfigPath, the argument slots, resolution and the working directory
+│   ├── TestoConfigPathReferences.kt  # soft FileReferenceSet per path: navigation, completion (exclude: folders)
+│   ├── TestoConfigPathCompletion.kt  # drops files from exclude completion, which the PHP plugin adds on its own
+│   └── TestoConfigPathInspection.kt  # «File or directory not found: <path>», Testo's own words
+│
 ├── coverage/                       # optional, enabled via META-INF/coverage.xml
 │   ├── TestoCoverageEngine.kt      # platform CoverageEngine + suite/enabled-configuration
 │   ├── TestoCoverageRunner.kt      # loads a report into ProjectData + the per-test index
@@ -282,6 +288,7 @@ src/phpstorm/kotlin/com/github/xepozz/testo/phpstorm/
 ├── PhpToolLauncher.kt              # interpreter-aware paths, commands and file exposure
 ├── TestoComposerConfig.kt          # auto-configures the framework from composer (testo/testo → bin/testo)
 ├── actions/                        # Generate | Test Method
+├── config/                         # config path references on StringLiteralExpression
 ├── coverage/
 │   ├── TestoCoverageProgramRunner.kt  # --coverage-* flags on the IDE-managed paths, Xdebug/PCOV toggling, turbocov check
 │   └── TestoMutationProgramRunner.kt  # coverage followed by a mutation run
@@ -322,6 +329,7 @@ src/openide/kotlin/com/github/xepozz/testo/openide/
 ├── OpenIdeToolEnvironment.kt    # captured interpreter and managed tool processes
 ├── OpenIdeConsole.kt            # console properties and path translation
 ├── actions/                    # Generate | Test Method
+├── config/                     # config path references through phpStringReferenceContributor
 ├── coverage/                   # coverage and mutation runners
 └── tests/                      # framework registration, locator, inspections and run configurations
 
@@ -345,10 +353,16 @@ The main descriptor includes `META-INF/testo-php.xml` from the selected implemen
 `runAnything.executionProvider`, `programRunner` (debug), `implicitUsageProvider`, `iconProvider`,
 `codeInsight.daemonBoundCodeVisionProvider`, `notificationGroup` (id `Testo`), `internalFileTemplate`,
 `toolWindow` (*Mutations*), `defaultLiveTemplates` + `liveTemplateContext`, two `console.folding`s, `fileBasedIndex`,
-`spellchecker.bundledDictionaryProvider`, `lang.inspectionSuppressor`, `localInspection` (`TestoGroupNameInspection`).
+`spellchecker.bundledDictionaryProvider`, `lang.inspectionSuppressor`, `localInspection` (`TestoGroupNameInspection`,
+`TestoConfigPathInspection`).
 
 `com.jetbrains.php` namespace in the PhpStorm implementation: `testFrameworkType` (`TestoFrameworkType`), `composerConfigClient`
 (`TestoComposerConfig`).
+
+Config path references reach PHP strings differently per implementation: PhpStorm through a `psi.referenceContributor`
+on `StringLiteralExpression`, OpenIDE through its own `ru.openide.openphp.phpStringReferenceContributor` (a platform
+reference contributor is never asked for its strings). Both hand out `TestoConfigPathReferences.of`; which literal is a
+path is each implementation's `TestoPhp.configPathAt`.
 
 `META-INF/coverage.xml` (optional, `com.intellij.modules.coverage`) adds `coverageEngine`, `coverageRunner`, the
 coverage `programRunner`, the *Run with Mutation* `executor` and its runner, the annotator service, the *Run covering

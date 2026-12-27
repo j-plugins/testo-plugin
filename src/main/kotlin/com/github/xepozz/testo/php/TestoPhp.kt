@@ -1,5 +1,6 @@
 package com.github.xepozz.testo.php
 
+import com.github.xepozz.testo.config.TestoConfigPath
 import com.github.xepozz.testo.launch.TestoConfiguration
 import com.intellij.execution.Location
 import com.intellij.openapi.editor.Document
@@ -74,6 +75,12 @@ interface TestoPhp {
     /** Whether Testo is set up in [project]: it has a Testo configuration that is remote or names an executable. */
     fun isTestoConfigured(project: Project): Boolean
 
+    /** The project's Testo executable as a local path, or null when none is configured. Not to be asked in dumb mode. */
+    fun testoExecutable(project: Project): String?
+
+    /** [element] as one path of a Testo config's file system scope, or null when it is not one. Cheap to ask of any element. */
+    fun configPathAt(element: PsiElement): TestoConfigPath?
+
     /** The factory Testo run configurations are created with; what it creates is a [TestoConfiguration]. */
     fun configurationFactory(): ConfigurationFactory
 
@@ -109,6 +116,12 @@ interface TestoPathMapping {
 
     /** A path the interpreter reported, as a local path, whether or not the file exists yet. */
     fun toLocalPath(path: String): String?
+
+    /**
+     * An absolute path written for the interpreter, as a local path: unchanged when the interpreter runs on this
+     * machine, null when it runs elsewhere and no mapping covers the path.
+     */
+    fun toLocalPathIfMapped(path: String): String?
 }
 
 /**

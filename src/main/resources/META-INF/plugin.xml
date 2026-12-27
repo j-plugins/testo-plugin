@@ -93,6 +93,20 @@
         <lang.inspectionSuppressor
                 language="PHP"
                 implementationClass="com.github.xepozz.testo.tests.inspections.TestoInspectionSuppressor"/>
+        <localInspection
+                language="PHP"
+                shortName="TestoConfigPathInspection"
+                bundle="messages.TestoBundle"
+                key="inspection.config.path.display.name"
+                groupBundle="messages.TestoBundle"
+                groupKey="inspection.group"
+                enabledByDefault="true"
+                level="WARNING"
+                implementationClass="com.github.xepozz.testo.config.TestoConfigPathInspection"/>
+        <completion.contributor
+                language="PHP"
+                order="first"
+                implementationClass="com.github.xepozz.testo.config.TestoConfigPathCompletion"/>
     </extensions>
 
     <projectListeners>

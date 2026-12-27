@@ -1,5 +1,7 @@
 package com.github.xepozz.testo.phpstorm
 
+import com.github.xepozz.testo.config.TestoConfigPath
+import com.github.xepozz.testo.config.TestoConfigPathArguments
 import com.github.xepozz.testo.php.PhpArgumentText
 import com.github.xepozz.testo.php.PhpAttributeView
 import com.github.xepozz.testo.php.PhpClassReferenceView
@@ -37,7 +39,12 @@ import com.jetbrains.php.config.interpreters.PhpInterpreter
 import com.jetbrains.php.lang.lexer.PhpTokenTypes
 import com.jetbrains.php.lang.psi.PhpFile
 import com.jetbrains.php.lang.psi.PhpPsiUtil
+import com.jetbrains.php.lang.psi.elements.ArrayCreationExpression
+import com.jetbrains.php.lang.psi.elements.ArrayHashElement
 import com.jetbrains.php.lang.psi.elements.ClassReference
+import com.jetbrains.php.lang.psi.elements.ConcatenationExpression
+import com.jetbrains.php.lang.psi.elements.ConstantReference
+import com.jetbrains.php.lang.psi.elements.ParameterList
 import com.jetbrains.php.lang.psi.elements.Function
 import com.jetbrains.php.lang.psi.elements.GroupStatement
 import com.jetbrains.php.lang.psi.elements.Method
@@ -152,6 +159,57 @@ class PhpStormTestoPhp : TestoPhp {
             ?.let { configuration -> !configuration.isLocal || StringUtil.isNotEmpty(configuration.executablePath) }
             ?: false
 
+    override fun testoExecutable(project: Project): String? {
+        val configuration = PhpTestFrameworkSettingsManager.getInstance(project)
+            .getConfigurations(TestoFrameworkType.INSTANCE)
+            .firstOrNull() ?: return null
+        val executable = configuration.executablePath?.takeIf { it.isNotEmpty() } ?: return null
+        return if (configuration.isLocal) executable else projectPaths(project).toLocalPath(executable)
+    }
+
+    override fun configPathAt(element: PsiElement): TestoConfigPath? {
+        val literal = element as? StringLiteralExpression ?: return null
+        if (literal.isHeredoc || !literal.isSingleQuote && '$' in literal.contents) return null
+
+        var entry: PsiElement = literal
+        var afterDir = false
+        val concatenation = literal.parent as? ConcatenationExpression
+        if (concatenation != null) {
+            val left = concatenation.leftOperand as? ConstantReference
+            if (concatenation.rightOperand !== literal || !left?.name.equals("__DIR__", ignoreCase = true)) return null
+            entry = concatenation
+            afterDir = true
+        }
+
+        val array = arrayOfEntry(entry) ?: return null
+        val arguments = array.parent as? ParameterList ?: return null
+        val newExpression = arguments.parent as? NewExpression ?: return null
+        val slot = TestoConfigPathArguments.slotFor(
+            newExpression.classReference?.fqn,
+            argumentName(array),
+            arguments.parameters.indexOf(array),
+        ) ?: return null
+        return TestoConfigPath(literal, literal.valueRange, literal.contents, afterDir, slot.kind)
+    }
+
+    // ParameterList.getParameter(name, index) falls back to the position when no argument has the name, so a lone
+    // `exclude:` would answer for `include` too.
+    private fun argumentName(argument: PsiElement): String? {
+        val colon = PsiTreeUtil.skipWhitespacesAndCommentsBackward(argument)?.takeIf { it.text == ":" } ?: return null
+        return PsiTreeUtil.skipWhitespacesAndCommentsBackward(colon)?.text
+    }
+
+    /** The array literal [entry] is a value of: wrapped in an array value, or in the value of a `key =>` pair. */
+    private fun arrayOfEntry(entry: PsiElement): ArrayCreationExpression? {
+        val wrapper = entry.parent ?: return null
+        if (wrapper is ArrayCreationExpression) return wrapper
+        return when (val holder = wrapper.parent) {
+            is ArrayCreationExpression -> holder
+            is ArrayHashElement -> holder.takeIf { it.value === wrapper || it.value === entry }?.parent as? ArrayCreationExpression
+            else -> null
+        }
+    }
+
     override fun dataSetNavigatable(location: Location<*>): Navigatable? =
         if (location is PhpPsiLocationWithDataSet<*> && location.getPsiElement() !is Method) location.navigatable else null
 
@@ -208,6 +266,9 @@ class PhpStormPathMapping(
     override fun toLocalFile(path: String): VirtualFile? = mapper.getLocalFile(path)
 
     override fun toLocalPath(path: String): String? = mapper.getLocalPath(path)
+
+    override fun toLocalPathIfMapped(path: String): String? =
+        if (processor === PhpCommandLinePathProcessor.LOCAL) path else mapper.getLocalPath(path)
 }
 
 data class PhpStormClass(override val psi: PhpClass) : PhpClassView {
