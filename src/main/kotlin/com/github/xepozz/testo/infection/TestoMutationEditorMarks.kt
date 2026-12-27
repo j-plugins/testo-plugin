@@ -227,40 +227,7 @@ class TestoMutationEditorMarks(private val project: Project) : Disposable {
 
         override fun getClickAction(): AnAction = object : DumbAwareAction() {
             override fun actionPerformed(e: AnActionEvent) {
-                val group = DefaultActionGroup()
-                mutants.sortedBy { severity(it.status) }.forEach { mutant ->
-                    val status = mutant.status?.label ?: TestoBundle.message("infection.status.running")
-                    group.add(object : DumbAwareAction("$status · ${mutant.mutator}", null, mutant.status?.icon) {
-                        override fun actionPerformed(e: AnActionEvent) = TestoMutationToolWindow.reveal(project, run, mutant)
-                    })
-                }
-                group.addSeparator()
-                group.add(object : DumbAwareAction(TestoBundle.message("infection.editor.rerun", mutants.size.toString())) {
-                    override fun getActionUpdateThread() = ActionUpdateThread.EDT
-
-                    override fun update(e: AnActionEvent) {
-                        e.presentation.isEnabled = !run.holdsProcess && run.recipe != null
-                    }
-
-                    override fun actionPerformed(e: AnActionEvent) {
-                        TestoMutationService.getInstance(project).rerun(run, mutants)
-                        TestoMutationToolWindow.show(project, run)
-                    }
-                })
-                mutants.singleOrNull()?.takeIf { TestoMutationApply.canApply(project, run, it) }?.let { mutant ->
-                    group.add(object : DumbAwareAction(TestoBundle.message("infection.apply.action"), null, AllIcons.Actions.Edit) {
-                        override fun actionPerformed(e: AnActionEvent) {
-                            TestoMutationApply.apply(project, run, mutant)
-                        }
-                    })
-                }
-                mutants.singleOrNull()?.takeIf { TestoMutationIgnore.canIgnore(project, run, it) }?.let { mutant ->
-                    group.add(object : DumbAwareAction(TestoBundle.message("infection.ignore.action")) {
-                        override fun actionPerformed(e: AnActionEvent) {
-                            TestoMutationIgnore.ignore(project, run, mutant)
-                        }
-                    })
-                }
+                val group = linePopupGroup(project, run, mutants)
                 val popup = JBPopupFactory.getInstance().createActionGroupPopup(
                     TestoBundle.message("infection.editor.line", (line + 1).toString()),
                     group,
@@ -308,6 +275,71 @@ class TestoMutationEditorMarks(private val project: Project) : Disposable {
         private fun severity(status: MutantStatus?): Int = SEVERITY.indexOf(status)
 
         val STATUSES: List<MutantStatus> = SEVERITY.filterNotNull()
+
+        /**
+         * The "Mutants on Line N" popup of [mutants], worst first. A lone mutant's row opens it in the Mutations panel
+         * and its actions follow the line's rerun. On a line with several, each row is a submenu of that mutant's own
+         * actions: picking one in the panel to act on it was the only way before.
+         */
+        internal fun linePopupGroup(project: Project, run: TestoMutationRun, mutants: List<Mutant>): DefaultActionGroup {
+            val group = DefaultActionGroup()
+            val single = mutants.singleOrNull()
+            mutants.sortedBy { severity(it.status) }.forEach { mutant ->
+                val status = mutant.status?.label ?: TestoBundle.message("infection.status.running")
+                val title = "$status · ${mutant.mutator}"
+                if (single != null) {
+                    group.add(revealAction(project, run, mutant, title, mutant.status?.icon))
+                    return@forEach
+                }
+                group.add(DefaultActionGroup(title, true).apply {
+                    templatePresentation.icon = mutant.status?.icon
+                    add(revealAction(project, run, mutant, TestoBundle.message("infection.editor.reveal"), null))
+                    add(rerunAction(project, run, listOf(mutant), TestoBundle.message("infection.editor.rerunOne")))
+                    addAll(mutantActions(project, run, mutant))
+                })
+            }
+            group.addSeparator()
+            group.add(rerunAction(project, run, mutants, TestoBundle.message("infection.editor.rerun", mutants.size.toString())))
+            single?.let { group.addAll(mutantActions(project, run, it)) }
+            return group
+        }
+
+        private fun revealAction(project: Project, run: TestoMutationRun, mutant: Mutant, text: String, icon: Icon?): AnAction =
+            object : DumbAwareAction(text, null, icon) {
+                override fun actionPerformed(e: AnActionEvent) = TestoMutationToolWindow.reveal(project, run, mutant)
+            }
+
+        private fun rerunAction(project: Project, run: TestoMutationRun, mutants: List<Mutant>, text: String): AnAction =
+            object : DumbAwareAction(text) {
+                override fun getActionUpdateThread() = ActionUpdateThread.EDT
+
+                override fun update(e: AnActionEvent) {
+                    e.presentation.isEnabled = !run.holdsProcess && run.recipe != null
+                }
+
+                override fun actionPerformed(e: AnActionEvent) {
+                    TestoMutationService.getInstance(project).rerun(run, mutants)
+                    TestoMutationToolWindow.show(project, run)
+                }
+            }
+
+        /** Apply and Ignore, each where the file still reads the mutant as Infection saw it. Needs read access. */
+        private fun mutantActions(project: Project, run: TestoMutationRun, mutant: Mutant): List<AnAction> = buildList {
+            if (TestoMutationApply.canApply(project, run, mutant)) {
+                add(object : DumbAwareAction(TestoBundle.message("infection.apply.action"), null, AllIcons.Actions.Edit) {
+                    override fun actionPerformed(e: AnActionEvent) {
+                        TestoMutationApply.apply(project, run, mutant)
+                    }
+                })
+            }
+            if (TestoMutationIgnore.canIgnore(project, run, mutant)) {
+                add(object : DumbAwareAction(TestoBundle.message("infection.ignore.action")) {
+                    override fun actionPerformed(e: AnActionEvent) {
+                        TestoMutationIgnore.ignore(project, run, mutant)
+                    }
+                })
+            }
+        }
 
         fun getInstance(project: Project): TestoMutationEditorMarks = project.service()
     }
