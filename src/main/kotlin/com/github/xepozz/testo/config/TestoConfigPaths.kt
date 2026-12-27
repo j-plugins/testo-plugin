@@ -71,14 +71,21 @@ object TestoConfigPaths {
     )
 
     /**
-     * The absolute path Testo checks for [value], normalized as in its «File or directory not found» message.
-     * After `__DIR__ .` the literal is appended to [configDirectory] as PHP concatenates it; an absolute path is
-     * taken as it is; anything else is relative to [workingDirectory]. Null when that directory is unknown.
+     * The local absolute path Testo checks for [value], normalized as in its «File or directory not found» message.
+     * After `__DIR__ .` the literal is appended to [configDirectory] as PHP concatenates it; an absolute path is the
+     * interpreter's own, made local by [toLocal]; anything else is relative to [workingDirectory]. Null when the
+     * path cannot be placed on this machine: the directory is unknown, or no mapping covers the absolute path.
      */
-    fun resolve(value: String, afterDir: Boolean, configDirectory: String, workingDirectory: String?): String? {
+    fun resolve(
+        value: String,
+        afterDir: Boolean,
+        configDirectory: String,
+        workingDirectory: String?,
+        toLocal: (String) -> String? = { it },
+    ): String? {
         val joined = when {
             afterDir -> configDirectory.trimEnd('/', '\\') + value
-            isAbsolute(value) -> value
+            isAbsolute(value) -> toLocal(value) ?: return null
             workingDirectory == null -> return null
             else -> workingDirectory.trimEnd('/', '\\') + "/" + value
         }

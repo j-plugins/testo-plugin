@@ -30,6 +30,22 @@ class TestoConfigPathsTest {
     }
 
     @Test
+    fun absolutePathOfARemoteInterpreterIsMadeLocalThroughItsMapping() {
+        val mapping = { path: String -> if (path.startsWith("/app/")) "D:/work/project/" + path.removePrefix("/app/") else null }
+
+        assertEquals("D:/work/project/src", TestoConfigPaths.resolve("/app/src", false, "D:/work/project", null, mapping))
+    }
+
+    @Test
+    fun absolutePathNoMappingCoversIsUnresolved() {
+        val mapping = { path: String -> if (path.startsWith("/app/")) "D:/work/project/" + path.removePrefix("/app/") else null }
+
+        assertNull(TestoConfigPaths.resolve("/srv/shared", false, "D:/work/project", null, mapping))
+        // `__DIR__ .` is the config's own directory on either side of the mapping, so it never asks for one.
+        assertEquals("D:/work/project/tests", TestoConfigPaths.resolve("/tests", true, "D:/work/project", null) { null })
+    }
+
+    @Test
     fun relativePathWithoutAWorkingDirectoryIsUnresolved() {
         assertNull(TestoConfigPaths.resolve("tests", false, "/app", null))
     }

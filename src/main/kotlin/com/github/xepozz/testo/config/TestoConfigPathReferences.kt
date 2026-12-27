@@ -2,11 +2,13 @@ package com.github.xepozz.testo.config
 
 import com.github.xepozz.testo.php.TestoPhp
 import com.intellij.openapi.util.Condition
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiReference
+import com.intellij.psi.PsiReferenceBase
 import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReferenceSet
 
 /**
@@ -20,6 +22,7 @@ object TestoConfigPathReferences {
 
     fun of(element: PsiElement): Array<PsiReference> {
         val path = TestoPhp.getInstance().configPathAt(element) ?: return PsiReference.EMPTY_ARRAY
+        mappedReference(path)?.let { return arrayOf(it) }
         val start = startOf(path) ?: return PsiReference.EMPTY_ARRAY
         val directory = PsiManager.getInstance(element.project).findDirectory(start.directory)
             ?: return PsiReference.EMPTY_ARRAY
@@ -40,7 +43,31 @@ object TestoConfigPathReferences {
         val configDirectory = configFile.parent?.path ?: return null
         val workingDirectory = if (path.afterDir || TestoConfigPaths.isAbsolute(path.value)) null
         else workingDirectoryOf(path, configFile)
-        return TestoConfigPaths.resolve(path.value, path.afterDir, configDirectory, workingDirectory)
+        return TestoConfigPaths.resolve(path.value, path.afterDir, configDirectory, workingDirectory) {
+            interpreterPaths(path).toLocalPathIfMapped(it)
+        }
+    }
+
+    private fun interpreterPaths(path: TestoConfigPath) = TestoPhp.getInstance().projectPaths(path.literal.project)
+
+    /**
+     * An absolute path the interpreter's mapping moves elsewhere on this machine: one reference over the whole path,
+     * since its segments no longer name the local folders one by one. Null for any other path.
+     */
+    private fun mappedReference(path: TestoConfigPath): PsiReference? {
+        if (path.afterDir || !TestoConfigPaths.isAbsolute(path.value)) return null
+        val local = interpreterPaths(path).toLocalPathIfMapped(path.value) ?: return null
+        if (FileUtil.toSystemIndependentName(local) == FileUtil.toSystemIndependentName(path.value)) return null
+        return MappedPathReference(path, FileUtil.toSystemIndependentName(local))
+    }
+
+    private class MappedPathReference(private val path: TestoConfigPath, private val local: String) :
+        PsiReferenceBase<PsiElement>(path.literal, path.valueRange, true) {
+        override fun resolve(): PsiElement? {
+            val file = fileOf(path, local) ?: return null
+            val manager = PsiManager.getInstance(element.project)
+            return if (file.isDirectory) manager.findDirectory(file) else manager.findFile(file)
+        }
     }
 
     /** The file system that holds the config, where every path of it is looked up. */
@@ -62,6 +89,9 @@ object TestoConfigPathReferences {
         val configFile = configFileOf(path) ?: return null
         val fileSystem = configFile.fileSystem
         val value = path.value
+        if (!path.afterDir && TestoConfigPaths.isAbsolute(value) && interpreterPaths(path).toLocalPathIfMapped(value) == null) {
+            return null
+        }
         return when {
             path.afterDir -> {
                 // `__DIR__ . 'src'` is `<dir>src`, a sibling of the directory: no folder of it to complete in.

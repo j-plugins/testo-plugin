@@ -266,6 +266,9 @@ class PhpStormPathMapping(
     override fun toLocalFile(path: String): VirtualFile? = mapper.getLocalFile(path)
 
     override fun toLocalPath(path: String): String? = mapper.getLocalPath(path)
+
+    override fun toLocalPathIfMapped(path: String): String? =
+        if (processor === PhpCommandLinePathProcessor.LOCAL) path else mapper.getLocalPath(path)
 }
 
 data class PhpStormClass(override val psi: PhpClass) : PhpClassView {

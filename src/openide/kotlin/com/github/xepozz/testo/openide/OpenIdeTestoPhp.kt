@@ -306,6 +306,12 @@ class OpenIdePathMapping(private val environment: PhpLaunchEnvironment) : TestoP
         LocalFileSystem.getInstance().findFileByPath(FileUtil.toSystemIndependentName(environment.toHost(path)))
 
     override fun toLocalPath(path: String): String = environment.toHost(path)
+
+    // toHost hands an unmapped path back as it was, so an unchanged answer off this machine means no mapping.
+    override fun toLocalPathIfMapped(path: String): String? {
+        if (environment.locality == PhpLaunchLocality.SameHost) return path
+        return environment.toHost(path).takeIf { FileUtil.toSystemIndependentName(it) != FileUtil.toSystemIndependentName(path) }
+    }
 }
 
 /** A declared class, interface, trait or enum, or an anonymous class. */

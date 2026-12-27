@@ -116,6 +116,12 @@ interface TestoPathMapping {
 
     /** A path the interpreter reported, as a local path, whether or not the file exists yet. */
     fun toLocalPath(path: String): String?
+
+    /**
+     * An absolute path written for the interpreter, as a local path: unchanged when the interpreter runs on this
+     * machine, null when it runs elsewhere and no mapping covers the path.
+     */
+    fun toLocalPathIfMapped(path: String): String?
 }
 
 /**
