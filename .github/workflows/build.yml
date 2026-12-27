@@ -90,6 +90,9 @@ jobs:
         include:
           - { phpApi: 262, buildDir: build }
           - { phpApi: openide, buildDir: build/openide }
+          # 252 shares its sources with 262 but compiles them against another platform: a 262-only symbol breaks it.
+          # Ubuntu alone is enough for that, and its coverage stays out of Codecov, which takes 262's report.
+          - { phpApi: 252, os: ubuntu-latest, buildDir: build }
     steps:
 
       # Check out the current repository
