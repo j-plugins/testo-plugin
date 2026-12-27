@@ -23,6 +23,9 @@
                 enabledByDefault="true"
                 level="WARNING"
                 implementationClass="com.github.xepozz.testo.phpstorm.tests.inspections.TestoGroupNameInspection"/>
+        <psi.referenceContributor
+                language="PHP"
+                implementation="com.github.xepozz.testo.phpstorm.config.TestoConfigPathReferenceContributor"/>
     </extensions>
 
     <extensions defaultExtensionNs="com.jetbrains.php">

@@ -1,5 +1,7 @@
 package com.github.xepozz.testo.openide
 
+import com.github.xepozz.testo.config.TestoConfigPath
+import com.github.xepozz.testo.config.TestoConfigPathArguments
 import com.github.xepozz.testo.openide.tests.TestoFrameworkType
 import com.github.xepozz.testo.openide.tests.run.TestoRunConfigurationType
 import com.github.xepozz.testo.php.PhpArgumentText
@@ -21,6 +23,7 @@ import com.intellij.execution.Location
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -30,13 +33,16 @@ import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.SyntaxTraverser
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.util.containers.ConcurrentFactoryMap
+import ru.openide.openphp.lang.parser.PhpElementTypes
 import ru.openide.openphp.lang.psi.symbols.PhpAttribute
 import ru.openide.openphp.lang.psi.symbols.PhpAttributes
 import ru.openide.openphp.lang.psi.symbols.PhpClassInfo
@@ -176,6 +182,37 @@ class OpenIdeTestoPhp : TestoPhp {
     }
 
     override fun projectPaths(project: Project): TestoPathMapping = OpenIdePathMapping(PhpLaunchEnvironment.of(project))
+
+    override fun testoExecutable(project: Project): String? {
+        val binary = TestoFrameworkType.instance()?.let { PhpTestFrameworks.binaryPath(project, it) } ?: return null
+        return PhpLaunchEnvironment.of(project).toHost(binary)
+    }
+
+    override fun configPathAt(element: PsiElement): TestoConfigPath? {
+        if (element.node?.elementType != PhpElementTypes.STRING_EXPRESSION) return null
+        val contents = stringLiteralContents(element) ?: return null
+
+        var entry: PsiElement = element
+        var afterDir = false
+        val parent = element.parent
+        if (parent?.node?.elementType == PhpElementTypes.BINARY_EXPRESSION) {
+            if (!isDirConcatenation(parent, element)) return null
+            entry = parent
+            afterDir = true
+        }
+
+        val array = arrayOfEntry(entry) ?: return null
+        val instantiation = generateSequence(array.parent) { it.parent }.take(3)
+            .firstNotNullOfOrNull { candidate -> PhpInstantiations.at(candidate)?.takeIf { it.element == candidate } }
+            ?: return null
+        val named = array.parent?.takeIf { it.node?.elementType == PhpElementTypes.NAMED_ARGUMENT }
+        val slot = TestoConfigPathArguments.slotFor(
+            instantiation.classFqn?.let(::withLeadingBackslash),
+            named?.firstChild?.text,
+            instantiation.argumentExpressions.indexOf(array),
+        ) ?: return null
+        return TestoConfigPath(element, TextRange(1, element.textLength - 1), contents, afterDir, slot.kind)
+    }
 
     override fun isTestoConfigured(project: Project): Boolean =
         CachedValuesManager.getManager(project).getCachedValue(project, CONFIGURED_KEY, {
@@ -391,6 +428,33 @@ private fun stringLiteralContents(expression: PsiElement): String? {
     val quote = text.firstOrNull()?.takeIf { it == '\'' || it == '"' } ?: return null
     return if (text.length >= 2 && text.last() == quote) text.substring(1, text.length - 1) else null
 }
+
+/** Whether [binary] is `__DIR__ . <literal>`, with [literal] as its right operand. */
+private fun isDirConcatenation(binary: PsiElement, literal: PsiElement): Boolean {
+    val left = binary.firstChild?.let(::meaningful) ?: return false
+    val operator = PsiTreeUtil.skipWhitespacesAndCommentsForward(left) ?: return false
+    return left.text.equals("__DIR__", ignoreCase = true)
+        && operator.text == "."
+        && PsiTreeUtil.skipWhitespacesAndCommentsForward(operator) == literal
+        && PsiTreeUtil.skipWhitespacesAndCommentsForward(literal) == null
+}
+
+/** The array literal [entry] is a value of: directly, or as the value of an element, `key =>` pair or not. */
+private fun arrayOfEntry(entry: PsiElement): PsiElement? {
+    val parent = entry.parent ?: return null
+    return when (parent.node?.elementType) {
+        PhpElementTypes.ARRAY_CREATION -> parent
+        PhpElementTypes.ARRAY_ELEMENT -> parent.parent.takeIf {
+            it?.node?.elementType == PhpElementTypes.ARRAY_CREATION
+                && PsiTreeUtil.skipWhitespacesAndCommentsForward(entry) == null
+        }
+        else -> null
+    }
+}
+
+private fun meaningful(element: PsiElement): PsiElement? =
+    if (element is PsiWhiteSpace || element is PsiComment) PsiTreeUtil.skipWhitespacesAndCommentsForward(element)
+    else element
 
 /** An argument as written; a string literal is told apart, as PhpStorm's constant arguments are. */
 private fun argumentText(expression: PsiElement) = PhpArgumentText(expression.text, stringLiteralContents(expression) != null)
