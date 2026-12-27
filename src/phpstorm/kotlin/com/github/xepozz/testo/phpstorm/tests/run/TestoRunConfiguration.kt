@@ -8,6 +8,7 @@ import com.github.xepozz.testo.phpstorm.PhpToolLauncher
 import com.github.xepozz.testo.launch.TestoConfiguration
 import com.github.xepozz.testo.launch.TestoConfigurationNames
 import com.github.xepozz.testo.launch.TestoRunSelection
+import com.github.xepozz.testo.launch.TestoTurbocov
 import com.github.xepozz.testo.phpstorm.load
 import com.github.xepozz.testo.phpstorm.phpStormConsoleProperties
 import com.github.xepozz.testo.phpstorm.tests.TestoFrameworkType
@@ -118,6 +119,9 @@ class TestoRunConfiguration(project: Project, factory: ConfigurationFactory) : P
     private var lastWorkingDirectory: String? = null
 
     @Volatile
+    private var lastConfigurationFile: String? = null
+
+    @Volatile
     private var lastReportTargets: List<TestoReportTarget> = emptyList()
 
     @Volatile
@@ -185,6 +189,7 @@ class TestoRunConfiguration(project: Project, factory: ConfigurationFactory) : P
             throw ExecutionException(PhpBundle.message("php.interpreter.base.configuration.working.directory"))
         }
         lastWorkingDirectory = workingDirectory
+        lastConfigurationFile = localConfigurationFile(settings, frameworkConfig)
 
         val launcher = PhpToolLauncher(project, interpreter)
         val snapshot = clone() as TestoRunConfiguration
@@ -214,6 +219,28 @@ class TestoRunConfiguration(project: Project, factory: ConfigurationFactory) : P
         )
 
         return command
+    }
+
+    /**
+     * The `turbocov.collect_paths` of a turbocov run on [interpreter] ([TestoTurbocov.collectPaths]). Without one in the
+     * configuration, null when the interpreter sets it itself: in its own options, in the options of this
+     * configuration, or as [storedIni], the php.ini values of its stored phpinfo. Asked after [createCommand], whose
+     * working directory and testo.php it reads.
+     */
+    internal fun turbocovCollectPaths(interpreter: PhpInterpreter, storedIni: Map<String, String>?): String? {
+        testoSettings.getTestoRunnerSettings().turbocovCollectPaths.trim().takeIf { it.isNotEmpty() }?.let { return it }
+        val name = TestoTurbocov.COLLECT_PATHS
+        if (!storedIni?.get(name).isNullOrBlank()) return null
+        if (interpreter.configurationOptions.any { it.name == name }) return null
+        if (TestoTurbocov.setsOption(settings.commandLineSettings.parameters, name)) return null
+
+        val workingDirectory = lastWorkingDirectory ?: return null
+        val configFile = lastConfigurationFile ?: "$workingDirectory/testo.php"
+        val sources = runCatching { Files.readString(Path.of(configFile)) }.getOrNull()
+            ?.let { TestoTurbocov.sourcePaths(it, PathUtil.getParentPath(configFile), workingDirectory) }
+            .orEmpty()
+        val launcher = PhpToolLauncher(project, interpreter)
+        return TestoTurbocov.collectPaths("", sources, workingDirectory, launcher::toInterpreterIfMapped)
     }
 
     /**

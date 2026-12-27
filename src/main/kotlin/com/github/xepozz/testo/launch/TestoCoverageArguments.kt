@@ -38,7 +38,7 @@ object TestoCoverageArguments {
 
     /**
      * The `--coverage-level` to send, or null for none. An explicit choice wins. On *auto* the level is normally left
-     * to testo.php — except when branch coverage is both achievable and carried: the Xdebug engine (PCOV collects
+     * to testo.php — except when branch coverage is both achievable and carried: Xdebug or turbocov (PCOV collects
      * lines only) together with a Cobertura or Clover report (the formats that store branch data). Then auto means
      * branch.
      */
@@ -46,9 +46,11 @@ object TestoCoverageArguments {
         val level = selection.coverageLevel.trim()
         if (level.isNotEmpty() && level != TestoRunSelection.COVERAGE_LEVEL_AUTO) return level
         val carriesBranches = selection.coverageCobertura || selection.coverageClover
-        if (selection.coverageDriver == TestoCoverageDriver.XDEBUG && carriesBranches) return "branch"
+        if (selection.coverageDriver in BRANCH_DRIVERS && carriesBranches) return "branch"
         return null
     }
+
+    private val BRANCH_DRIVERS = setOf(TestoCoverageDriver.XDEBUG, TestoCoverageDriver.TURBOCOV)
 
     fun flagFor(format: CoverageFormat, targetCoverage: String): String = when (format) {
         CoverageFormat.CLOVER -> "--coverage-clover=$targetCoverage"

@@ -3,6 +3,7 @@ package com.github.xepozz.testo.openide.tests.run
 import com.github.xepozz.testo.TestoBundle
 import com.github.xepozz.testo.index.TestoGroupsIndex
 import com.github.xepozz.testo.launch.TestoCoverageDriver
+import com.github.xepozz.testo.launch.TestoTurbocov
 import com.github.xepozz.testo.launch.TestoRunSelection
 import com.github.xepozz.testo.launch.TestoScope
 import com.github.xepozz.testo.tests.run.TestoTagsField
@@ -63,20 +64,15 @@ class TestoRunConfigurationEditor(private val project: Project) : SettingsEditor
     private val htmlReportBox = JBCheckBox("HTML")
     private val junitReportBox = JBCheckBox("JUnit")
 
-    private val coverageDriverField = ComboBox(arrayOf(TestoCoverageDriver.XDEBUG, TestoCoverageDriver.PCOV)).apply {
-        renderer = SimpleListCellRenderer.create("") { driver ->
-            when (driver) {
-                TestoCoverageDriver.XDEBUG -> "Xdebug"
-                TestoCoverageDriver.PCOV -> "PCOV"
-                else -> driver?.name.orEmpty()
-            }
-        }
+    private val coverageDriverField = ComboBox(TestoCoverageDriver.SELECTABLE.toTypedArray()).apply {
+        renderer = SimpleListCellRenderer.create("") { driver -> driver?.displayName.orEmpty() }
     }
     private val coverageLevelField = ComboBox(COVERAGE_LEVELS.toTypedArray())
     private val coverageCloverBox = JBCheckBox("Clover")
     private val coverageCoberturaBox = JBCheckBox("Cobertura")
     private val coverageXmlBox = JBCheckBox("coverage-xml")
     private val coverageOptionsField = JBTextField()
+    private val turbocovCollectPathsField = JBTextField()
 
     private val infectionScopeField = ComboBox(TestoRunSelection.INFECTION_SCOPES.toTypedArray()).apply {
         renderer = SimpleListCellRenderer.create("") { scope ->
@@ -158,7 +154,7 @@ class TestoRunConfigurationEditor(private val project: Project) : SettingsEditor
         group("Coverage") {
             row("Preferred engine:") { cell(coverageDriverField) }
             row("Level:") { cell(coverageLevelField) }
-                .rowComment("--coverage-level=<line|branch|path>; auto leaves it to testo.php, or collects branches when Xdebug and Cobertura or Clover are on")
+                .rowComment("--coverage-level=<line|branch|path>; auto leaves it to testo.php, or collects branches when Xdebug or turbocov and Cobertura or Clover are on")
             row("Reports:") {
                 cell(coverageCloverBox)
                 cell(coverageCoberturaBox)
@@ -166,6 +162,8 @@ class TestoRunConfigurationEditor(private val project: Project) : SettingsEditor
             }
             row("Additional options:") { cell(coverageOptionsField).align(AlignX.FILL) }
                 .rowComment("Arguments added to Coverage runs only. The default keeps benchmarks out of coverage")
+            row("turbocov collect paths:") { cell(turbocovCollectPathsField).align(AlignX.FILL) }
+                .rowComment(TestoTurbocov.COLLECT_PATHS_HINT)
         }
         group("Mutation Testing (Infection)") {
             row("Mutate:") { cell(infectionScopeField) }
@@ -210,6 +208,7 @@ class TestoRunConfigurationEditor(private val project: Project) : SettingsEditor
         coverageCoberturaBox.isSelected = selection.coverageCobertura
         coverageXmlBox.isSelected = selection.coverageXml
         coverageOptionsField.text = selection.coverageOptions
+        turbocovCollectPathsField.text = selection.turbocovCollectPaths
         infectionScopeField.selectedItem = selection.infectionScope
         infectionGitDiffBaseField.text = selection.infectionGitDiffBase
         infectionThreadsField.selectedItem = selection.infectionThreads
@@ -274,6 +273,7 @@ class TestoRunConfigurationEditor(private val project: Project) : SettingsEditor
         selection.coverageCobertura = coverageCoberturaBox.isSelected
         selection.coverageXml = coverageXmlBox.isSelected
         selection.coverageOptions = coverageOptionsField.text
+        selection.turbocovCollectPaths = turbocovCollectPathsField.text.trim()
         selection.infectionScope = infectionScopeField.selectedItem as? String ?: TestoRunSelection.INFECTION_SCOPE_COVERED
         selection.infectionGitDiffBase = infectionGitDiffBaseField.text
         selection.infectionThreads = infectionThreadsField.editor.item?.toString()?.trim().orEmpty()

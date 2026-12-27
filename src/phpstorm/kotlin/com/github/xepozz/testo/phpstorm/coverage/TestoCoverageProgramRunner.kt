@@ -7,6 +7,13 @@ import com.github.xepozz.testo.coverage.flagLocalDataFiles
 import com.github.xepozz.testo.coverage.format.CoverageFormat
 import com.github.xepozz.testo.launch.TestoConfiguration
 import com.github.xepozz.testo.launch.TestoCoverageArguments
+import com.github.xepozz.testo.launch.TestoCoverageDriver
+import com.github.xepozz.testo.launch.TestoCoverageExtensionCheck
+import com.github.xepozz.testo.launch.TestoCoverageExtensions
+import com.github.xepozz.testo.launch.TestoTurbocov
+import com.github.xepozz.testo.phpstorm.coverageDriver
+import com.intellij.execution.ui.ConsoleView
+import com.intellij.execution.ui.ConsoleViewContentType
 import com.github.xepozz.testo.phpstorm.tests.run.TestoReportTarget
 import com.github.xepozz.testo.phpstorm.tests.run.TestoRunConfiguration
 import com.github.xepozz.testo.phpstorm.tests.run.TestoRunnerSettings
@@ -34,8 +41,10 @@ import com.intellij.util.PathUtil
 import com.jetbrains.php.config.commandLine.PhpCommandSettings
 import com.jetbrains.php.config.commandLine.PhpCommandSettingsBuilder
 import com.jetbrains.php.config.interpreters.PhpInterpreter
+import com.jetbrains.php.config.interpreters.PhpInterpretersPhpInfoCacheImpl
+import com.jetbrains.php.config.phpInfo.PhpInfo
+import com.intellij.openapi.project.Project
 import com.jetbrains.php.debug.xdebug.options.XdebugConfigurationOptionsManager
-import com.jetbrains.php.phpunit.coverage.PhpUnitCoverageEngine.CoverageEngine
 import com.jetbrains.php.run.PhpConfigurationOption
 
 /**
@@ -69,6 +78,17 @@ open class TestoCoverageProgramRunner : GenericProgramRunner<RunnerSettings>() {
         val coverageConfiguration = CoverageEnabledConfiguration.getOrCreate(runConfiguration)
         val localCoverage = coverageConfiguration.coverageFilePath
         val settings = runConfiguration.testoSettings.getTestoRunnerSettings()
+        val extensionWarning = when (settings.coverageDriver()) {
+            TestoCoverageDriver.TURBOCOV -> when (val check = checkTurbocov(interpreter.name, storedExtensions(runConfiguration.project, interpreter))) {
+                // Judged on the stored phpinfo, which may predate turbocov being enabled.
+                is TestoCoverageExtensionCheck.Refused -> throw ExecutionException(
+                    "${check.message} If it was enabled since, reload the interpreter's phpinfo in its settings.",
+                )
+                is TestoCoverageExtensionCheck.Warned -> check.message
+                TestoCoverageExtensionCheck.Ready -> null
+            }
+            else -> null
+        }
         val flags = coverageFlagLocalPaths(settings, localCoverage)
         val targets = flags.map { (_, local) -> TestoReportTarget.resolve(runConfiguration.project, interpreter, local) }
         val reportArguments = TestoCoverageArguments.reportArguments(flags, targets.map { it.path })
@@ -89,6 +109,9 @@ open class TestoCoverageProgramRunner : GenericProgramRunner<RunnerSettings>() {
         // The platform's CoverageHelper loads exactly one file; a Testo run can produce several reports (flags plus
         // testo.php writers), so termination triggers our own merged apply instead.
         val flagDataFiles = flagLocalDataFiles(flags)
+        extensionWarning?.let {
+            (executionResult.executionConsole as? ConsoleView)?.print("$it\n", ConsoleViewContentType.SYSTEM_OUTPUT)
+        }
         val props = (executionResult.executionConsole as? SMTRunnerConsoleView)?.properties as? TestoConsoleProperties
         // Handed over rather than kept here: the run archive dedupes the same way, and it only sees the properties.
         props?.coverageFlagPaths = flagDataFiles
@@ -132,27 +155,53 @@ open class TestoCoverageProgramRunner : GenericProgramRunner<RunnerSettings>() {
         localCoverage: String?,
         targetCoverage: String?,
     ): PhpCommandSettings {
+        val driver = runConfiguration.testoSettings.getTestoRunnerSettings().coverageDriver()
         val command = runConfiguration.createCommand(
             interpreter,
             mutableMapOf(),
             coverageArguments.toMutableList(),
-            true,
+            // With the debugger the command configures Xdebug for debugging, and may load it as the interpreter's
+            // debugger extension: turbocov cannot collect beside it.
+            driver != TestoCoverageDriver.TURBOCOV,
         )
 
-        val coverageEngine = runConfiguration.testoSettings.getTestoRunnerSettings().coverageEngine
-        val options = when (coverageEngine) {
-            CoverageEngine.XDEBUG -> XdebugConfigurationOptionsManager
+        val options = when (driver) {
+            TestoCoverageDriver.XDEBUG -> XdebugConfigurationOptionsManager
                 .getConfigurationOptionsProvider(runConfiguration.project, interpreter)
                 .enableCoverage()
                 .createXdebugConfigurations()
 
-            CoverageEngine.PCOV -> listOf(PhpConfigurationOption("pcov.enabled", 1))
-            else -> throw RuntimeConfigurationError("Unsupported Testo coverage engine: $coverageEngine.")
+            TestoCoverageDriver.PCOV -> listOf(PhpConfigurationOption("pcov.enabled", 1))
+            // Collects whenever it is loaded: only what to collect is passed.
+            TestoCoverageDriver.TURBOCOV -> TestoTurbocov.iniOptions(
+                runConfiguration.testoSettings.getTestoRunnerSettings().toSelection(),
+                runConfiguration.turbocovCollectPaths(interpreter, storedPhpInfo(runConfiguration.project, interpreter)?.configurationOptions),
+            ).map { (name, value) -> PhpConfigurationOption(name, value) }
+            else -> throw RuntimeConfigurationError("Unsupported Testo coverage engine: ${driver.displayName}.")
         }
         command.addConfigurationOptions(options)
         setAdditionalMapping(localCoverage, targetCoverage, command)
 
         return command
+    }
+
+    /**
+     * The extensions of the phpinfo the PHP plugin stored for [interpreter], or null when it has read none yet. Stored,
+     * not probed: [doExecute] runs on the EDT. A stale one misjudges until the interpreter's phpinfo is read again.
+     */
+    fun storedExtensions(project: Project, interpreter: PhpInterpreter): Set<String>? =
+        storedPhpInfo(project, interpreter)?.loadedExtensions
+
+    private fun storedPhpInfo(project: Project, interpreter: PhpInterpreter): PhpInfo? =
+        PhpInterpretersPhpInfoCacheImpl.getInstance(project).getPhpInfo(interpreter.name)
+
+    /** turbocov against [modules] of the interpreter named [interpreterName]; null [modules] starts the run with a warning. */
+    fun checkTurbocov(interpreterName: String, modules: Set<String>?): TestoCoverageExtensionCheck = when (modules) {
+        null -> TestoCoverageExtensionCheck.Warned(
+            "Testo: could not check whether turbocov is loaded in $interpreterName: its phpinfo has not been read. " +
+                "Without turbocov the run writes no coverage.",
+        )
+        else -> TestoCoverageExtensions.checkTurbocov(modules, interpreterName)
     }
 
     private fun setAdditionalMapping(localCoverage: String?, targetCoverage: String?, command: PhpCommandSettings) {

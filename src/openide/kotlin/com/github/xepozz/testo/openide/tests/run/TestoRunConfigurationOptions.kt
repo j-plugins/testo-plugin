@@ -36,6 +36,7 @@ class TestoRunConfigurationOptions : LocatableRunConfigurationOptions() {
     var coverageXml by property(true)
     var coverageLevel by string(TestoRunSelection.COVERAGE_LEVEL_AUTO)
     var coverageOptions by string(TestoRunSelection.DEFAULT_COVERAGE_OPTIONS)
+    var turbocovCollectPaths by string("")
     var parallel by property(1)
     var parallelTestingEnabled by property(false)
     var logHtml by property(true)

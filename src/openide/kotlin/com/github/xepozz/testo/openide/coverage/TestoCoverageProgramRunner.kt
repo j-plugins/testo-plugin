@@ -6,6 +6,10 @@ import com.github.xepozz.testo.coverage.format.CoverageFormat
 import com.github.xepozz.testo.launch.TestoConfiguration
 import com.github.xepozz.testo.launch.TestoCoverageArguments
 import com.github.xepozz.testo.launch.TestoCoverageDriver
+import com.github.xepozz.testo.launch.TestoCoverageExtensionCheck
+import com.github.xepozz.testo.launch.TestoCoverageExtensions
+import com.github.xepozz.testo.launch.TestoRunSelection
+import com.github.xepozz.testo.launch.TestoTurbocov
 import com.github.xepozz.testo.openide.tests.run.TestoLaunch
 import com.github.xepozz.testo.openide.tests.run.TestoRunConfiguration
 import com.github.xepozz.testo.openide.tests.run.TestoRunState
@@ -17,10 +21,12 @@ import com.intellij.coverage.CoverageRunnerData
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.ConfigurationInfoProvider
 import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.execution.configurations.ParametersList
 import com.intellij.execution.configurations.RunProfile
 import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.configurations.RunnerSettings
 import com.intellij.execution.configurations.coverage.CoverageEnabledConfiguration
+import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessListener
@@ -32,6 +38,7 @@ import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.execution.ui.RunContentDescriptor
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.util.PathUtil
 import org.jetbrains.concurrency.Promise
 import ru.openide.openphp.settings.launch.PhpModuleProbeFailureKind
 import ru.openide.openphp.settings.launch.PhpModuleProbeResult
@@ -67,7 +74,10 @@ open class TestoCoverageProgramRunner : AsyncProgramRunner<RunnerSettings>() {
     internal class Covered(
         val run: TestoRunConfiguration.PreparedRun,
         val flags: List<Pair<CoverageFormat, String>>,
-        /** Set when the module probe could not tell whether the driver's extension is loaded. */
+        /**
+         * A warning printed above the run's output: the module probe could not tell whether the driver's extension is
+         * loaded, or turbocov is loaded beside an extension it cannot collect with.
+         */
         val unverifiedExtension: String?,
     )
 
@@ -112,7 +122,7 @@ open class TestoCoverageProgramRunner : AsyncProgramRunner<RunnerSettings>() {
             val selection = configuration.selection
             val driver = selection.coverageDriver
             if (driver == TestoCoverageDriver.PHPDBG) {
-                throw ExecutionException("Cannot collect coverage with PHPDBG on OpenIDE: runs start php itself. Choose Xdebug or PCOV.")
+                throw ExecutionException("Cannot collect coverage with PHPDBG on OpenIDE: runs start php itself. Choose Xdebug, PCOV or turbocov.")
             }
             val flags = TestoCoverageArguments.flagLocalPaths(selection, localCoverage)
             var unverified: String? = null
@@ -123,6 +133,8 @@ open class TestoCoverageProgramRunner : AsyncProgramRunner<RunnerSettings>() {
                     TestoCoverageArguments.reportArguments(flags, reports.map { it.path }) +
                         TestoCoverageArguments.extraArguments(selection),
                     reports,
+                    if (driver != TestoCoverageDriver.TURBOCOV) emptyList()
+                    else TestoTurbocov.iniOptions(selection, turbocovCollectPaths(selection, launch)).map { (name, value) -> "-d$name=$value" },
                 )
             }
             val run = configuration.prepare(
@@ -133,6 +145,45 @@ open class TestoCoverageProgramRunner : AsyncProgramRunner<RunnerSettings>() {
             )
             return Covered(run, flags, unverified)
         }
+
+        /**
+         * The `turbocov.collect_paths` of a turbocov run ([TestoTurbocov.collectPaths]). Without one in the
+         * configuration, null when the interpreter sets it itself: in the configuration's interpreter options, or in
+         * its php.ini as [iniProbe] reads it.
+         */
+        private fun turbocovCollectPaths(selection: TestoRunSelection, launch: TestoLaunch): String? {
+            selection.turbocovCollectPaths.trim().takeIf { it.isNotEmpty() }?.let { return it }
+            if (TestoTurbocov.setsOption(launch.interpreterOptions, TestoTurbocov.COLLECT_PATHS)) return null
+            if (iniProbe(launch) != null) return null
+
+            val workingDirectory = launch.workingDirectory
+            val configFile = launch.localConfigurationFile() ?: "$workingDirectory/testo.php"
+            val sources = runCatching { File(configFile).readText() }.getOrNull()
+                ?.let { TestoTurbocov.sourcePaths(it, PathUtil.getParentPath(configFile), workingDirectory) }
+                .orEmpty()
+            return TestoTurbocov.collectPaths("", sources, workingDirectory, launch.environment::toEnvironment)
+        }
+
+        /**
+         * The interpreter's own `turbocov.collect_paths`, read off `php -i` where the run starts; null when it sets none,
+         * or when PHP could not tell: the run then passes the derived value, which collects at worst more than asked.
+         * PHP for OpenIDE reads no php.ini settings for a plugin, so this starts php once more. Replaced in tests.
+         */
+        internal var iniProbe: (TestoLaunch) -> String? = { launch ->
+            try {
+                val command = launch.environment.command(
+                    ParametersList.parse(launch.interpreterOptions).toList() + "-i",
+                    File(launch.workingDirectory),
+                )
+                val output = CapturingProcessHandler(command).runProcess(INI_PROBE_TIMEOUT_MS)
+                output.stdout.takeIf { output.exitCode == 0 && !output.isTimeout }
+                    ?.let { TestoTurbocov.iniValue(it, TestoTurbocov.COLLECT_PATHS) }
+            } catch (_: ExecutionException) {
+                null
+            }
+        }
+
+        private const val INI_PROBE_TIMEOUT_MS = 20_000
 
         private fun phpArguments(driver: TestoCoverageDriver): List<String> =
             if (driver == TestoCoverageDriver.PCOV) listOf("-dpcov.enabled=1") else emptyList()
@@ -148,11 +199,19 @@ open class TestoCoverageProgramRunner : AsyncProgramRunner<RunnerSettings>() {
         private fun checkExtension(driver: TestoCoverageDriver, launch: TestoLaunch): String? {
             val (extension, name) = when (driver) {
                 TestoCoverageDriver.PCOV -> "pcov" to "PCOV"
+                TestoCoverageDriver.TURBOCOV -> "turbocov" to "turbocov"
                 else -> "xdebug" to "Xdebug"
             }
             val environment = launch.environment.displayName
             val failure = when (val probe = launch.environment.probeModules(File(launch.workingDirectory))) {
                 is PhpModuleProbeResult.Known -> {
+                    if (driver == TestoCoverageDriver.TURBOCOV) {
+                        return when (val check = TestoCoverageExtensions.checkTurbocov(probe.modules, environment)) {
+                            is TestoCoverageExtensionCheck.Refused -> throw ExecutionException(check.message)
+                            is TestoCoverageExtensionCheck.Warned -> check.message
+                            TestoCoverageExtensionCheck.Ready -> null
+                        }
+                    }
                     if (extension in probe.modules) return null
                     throw ExecutionException(
                         "Cannot collect coverage: $name is not loaded in the PHP of $environment. " +

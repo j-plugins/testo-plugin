@@ -1,6 +1,7 @@
 package com.github.xepozz.testo.phpstorm.tests.run
 
 import com.github.xepozz.testo.launch.TestoRunSelection
+import com.github.xepozz.testo.launch.TestoSavedConfiguration
 import com.intellij.util.xmlb.annotations.Attribute
 import com.intellij.util.xmlb.annotations.Tag
 import com.intellij.util.xmlb.annotations.Transient
@@ -33,6 +34,13 @@ class TestoRunnerSettings(
     @Attribute("coverage_xml")
     var coverageXml: Boolean = true,
 
+    /**
+     * A driver [coverageEngine] cannot name, `turbocov`, which wins over it; empty runs [coverageEngine]. The PHP
+     * plugin's enum cannot be extended, and the engine stays beside it for a build that does not read this attribute.
+     */
+    @Attribute(TestoSavedConfiguration.COVERAGE_DRIVER)
+    var coverageDriver: String = "",
+
     /** Depth of the analysis: `--coverage-level=<line|branch|path>`, or [COVERAGE_LEVEL_AUTO] to leave it to testo.php. */
     @Attribute("coverage_level")
     var coverageLevel: String = COVERAGE_LEVEL_AUTO,
@@ -43,6 +51,10 @@ class TestoRunnerSettings(
      */
     @Attribute("coverage_options")
     var coverageOptions: String = DEFAULT_COVERAGE_OPTIONS,
+
+    /** See [TestoRunSelection.turbocovCollectPaths]. */
+    @Attribute("turbocov_collect_paths")
+    var turbocovCollectPaths: String = "",
 
     // Reports written into an IDE-managed folder on every run (`--log-html` / `--log-junit`) and copied into history.
     // JUnit is on by default: with coverage-xml it is what lets mutation testing skip Infection's own initial test run.
@@ -181,7 +193,7 @@ class TestoRunnerSettings(
 
     private fun persisted(): List<Any?> = listOf(
         dataProviderIndex, dataSetIndex, coverageEngine, parallelTestingEnabled, command, parallel,
-        coverageClover, coverageCobertura, coverageXml, coverageLevel, coverageOptions, logHtml, logJunit,
+        coverageClover, coverageCobertura, coverageXml, coverageDriver, coverageLevel, coverageOptions, turbocovCollectPaths, logHtml, logJunit,
         infectionScope, infectionGitDiffBase, infectionThreads, infectionOnlyCoveringTestCases,
         infectionWithUncovered, infectionTimeoutsAsEscaped, infectionMutators, infectionStaticAnalysisTool,
         infectionOptions, binaryPath, interpreterId, testoTypes, suites, groups, excludeGroups,
@@ -237,6 +249,7 @@ class TestoRunnerSettings(
                 runnerSettings.dataProviderIndex = settings.dataProviderIndex
                 runnerSettings.dataSetIndex = settings.dataSetIndex
                 runnerSettings.coverageEngine = settings.coverageEngine
+                runnerSettings.coverageDriver = settings.coverageDriver
                 runnerSettings.parallelTestingEnabled = settings.parallelTestingEnabled
                 runnerSettings.command = settings.command
                 runnerSettings.suites = settings.suites.toMutableList()
@@ -253,6 +266,7 @@ class TestoRunnerSettings(
                 runnerSettings.coverageXml = settings.coverageXml
                 runnerSettings.coverageLevel = settings.coverageLevel
                 runnerSettings.coverageOptions = settings.coverageOptions
+                runnerSettings.turbocovCollectPaths = settings.turbocovCollectPaths
                 runnerSettings.logHtml = settings.logHtml
                 runnerSettings.logJunit = settings.logJunit
                 runnerSettings.copyInfectionFrom(settings)

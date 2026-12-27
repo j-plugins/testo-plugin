@@ -35,6 +35,7 @@ class PhpStormRunSelectionTest : TestCase() {
         coverageXml = false,
         coverageLevel = "path",
         coverageOptions = "--type=test",
+        turbocovCollectPaths = "/app/src:/app/lib",
         parallel = 4,
         parallelTestingEnabled = true,
         logHtml = false,
@@ -69,6 +70,30 @@ class PhpStormRunSelectionTest : TestCase() {
         for (scope in Scope.entries) assertEquals(scope, scope.toTesto().toPhpStorm())
         for (engine in CoverageEngine.entries) assertEquals(engine, engine.toTesto().toPhpStorm())
         assertEquals(Scope.entries.size, TestoScope.entries.size)
-        assertEquals(CoverageEngine.entries.size, TestoCoverageDriver.entries.size)
+        assertEquals(CoverageEngine.entries.size + 1, TestoCoverageDriver.entries.size)
+    }
+
+    fun testEveryDriverRoundTripsThroughTheSettings() {
+        for (driver in TestoCoverageDriver.entries) {
+            val settings = TestoRunnerSettings().apply { setCoverageDriver(driver) }
+            assertEquals(driver, settings.toSelection().coverageDriver)
+        }
+    }
+
+    fun testTurbocovKeepsTheEngineForABuildThatDoesNotReadTheDriver() {
+        val settings = TestoRunnerSettings(coverageEngine = CoverageEngine.PCOV)
+        settings.setCoverageDriver(TestoCoverageDriver.TURBOCOV)
+
+        assertEquals("turbocov", settings.coverageDriver)
+        assertEquals(CoverageEngine.PCOV, settings.coverageEngine)
+
+        settings.setCoverageDriver(TestoCoverageDriver.XDEBUG)
+        assertEquals("", settings.coverageDriver)
+        assertEquals(CoverageEngine.XDEBUG, settings.coverageEngine)
+    }
+
+    fun testTurbocovDiffersFromTheDefaultsSoItIsSaved() {
+        val settings = TestoRunnerSettings().apply { setCoverageDriver(TestoCoverageDriver.TURBOCOV) }
+        assertFalse(settings == TestoRunnerSettings())
     }
 }

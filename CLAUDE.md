@@ -136,6 +136,8 @@ src/main/kotlin/com/github/xepozz/testo/
 │   ├── TestoRunContexts.kt         # the producer's decisions over a TestoRunSelection
 │   ├── TestoCommandLine.kt         # scope → CLI arguments, `--filter`/`--data-provider` selector parsing
 │   ├── TestoCoverageArguments.kt   # `--coverage-*` flags, coverage level, coverage-only options
+│   ├── TestoCoverageExtensions.kt  # whether a driver's extension is loaded: refuse, warn or run
+│   ├── TestoTurbocov.kt            # turbocov's -d settings: branches, collect_paths and testo.php's src paths
 │   ├── TestoConfigurationNames.kt  # suggested names and action names of a configuration
 │   ├── TestoConfiguration.kt       # a Testo run configuration as the core sees it
 │   ├── TestoSavedConfiguration.kt  # the saved XML both builds share: <TestoRunnerSettings> + <CommandLine>
@@ -281,7 +283,7 @@ src/phpstorm/kotlin/com/github/xepozz/testo/phpstorm/
 ├── TestoComposerConfig.kt          # auto-configures the framework from composer (testo/testo → bin/testo)
 ├── actions/                        # Generate | Test Method
 ├── coverage/
-│   ├── TestoCoverageProgramRunner.kt  # --coverage-* flags on the IDE-managed paths, Xdebug/PCOV toggling
+│   ├── TestoCoverageProgramRunner.kt  # --coverage-* flags on the IDE-managed paths, Xdebug/PCOV toggling, turbocov check
 │   └── TestoMutationProgramRunner.kt  # coverage followed by a mutation run
 └── tests/
     ├── TestoFrameworkType.kt       # PhpTestFrameworkType (ID "Testo", SCHEMA "php_qn")
@@ -402,7 +404,15 @@ Each build must be installed with its corresponding PHP plugin.
   `--coverage-level=<line|branch|path>` (`resolveCoverageLevel`: an explicit level, else *auto* → `branch` when the
   engine is Xdebug and a Cobertura report is on — branches need Xdebug and Cobertura carries them — else nothing),
   the configuration's own coverage-only options (`coverageOptions`, `--type=!bench` by default), plus Xdebug or PCOV
-  INI options depending on `coverageEngine`.
+  INI options depending on the driver. turbocov takes `-dturbocov.branches=1` whenever the level is `branch` or
+  `path` (auto → `branch` for it as for Xdebug) and `-dturbocov.collect_paths` (`TestoTurbocov`): the configuration's
+  field as written, else the `src` paths of `new ApplicationConfig` in testo.php (read as text, one reader for both
+  builds), else the working directory, mapped for the interpreter. The derived value is not passed when the interpreter
+  sets the setting itself: PhpStorm reads its options and stored phpinfo, OpenIDE its options and `php -i`. The driver is `TestoCoverageDriver`; PhpStorm's
+  `CoverageEngine` enum has no turbocov, so it is saved as the `coverage_driver="turbocov"` attribute beside
+  `coverageEngine`, which keeps its value for a build that does not read the attribute (`TestoRunnerSettings.coverageDriver`,
+  `TestoSavedConfiguration`). Before a turbocov run both builds check the extensions (`TestoCoverageExtensions`):
+  PhpStorm against the phpinfo the PHP plugin stored for the interpreter, OpenIDE against its module probe.
 - Working directory (`getWorkingDirectory` → `TestoRunPaths`): a custom cwd, else the parent of a configured `testo.php`
   (reverse-mapped for a remote interpreter and kept as `//wsl.localhost/…`, never bare `/home/…` — `LocalFileSystem` on
   Windows cannot see the inner Linux path), else the project root above the executable (`projectRootOfExecutable`: the

@@ -2,6 +2,7 @@ package com.github.xepozz.testo.phpstorm
 
 import com.github.xepozz.testo.launch.TestoCoverageDriver
 import com.github.xepozz.testo.launch.TestoRunSelection
+import com.github.xepozz.testo.launch.TestoSavedConfiguration
 import com.github.xepozz.testo.launch.TestoScope
 import com.github.xepozz.testo.phpstorm.tests.run.TestoRunnerSettings
 import com.jetbrains.php.phpunit.coverage.PhpUnitCoverageEngine.CoverageEngine
@@ -25,12 +26,13 @@ fun TestoRunnerSettings.toSelection() = TestoRunSelection(
     rerunFilters = rerunFilters.toList(),
     dataProviderIndex = dataProviderIndex,
     dataSetIndex = dataSetIndex,
-    coverageDriver = coverageEngine.toTesto(),
+    coverageDriver = coverageDriver(),
     coverageClover = coverageClover,
     coverageCobertura = coverageCobertura,
     coverageXml = coverageXml,
     coverageLevel = coverageLevel,
     coverageOptions = coverageOptions,
+    turbocovCollectPaths = turbocovCollectPaths,
     parallel = parallel,
     parallelTestingEnabled = parallelTestingEnabled,
     logHtml = logHtml,
@@ -64,12 +66,13 @@ fun TestoRunnerSettings.load(selection: TestoRunSelection) {
     rerunFilters = selection.rerunFilters.toList()
     dataProviderIndex = selection.dataProviderIndex
     dataSetIndex = selection.dataSetIndex
-    coverageEngine = selection.coverageDriver.toPhpStorm()
+    setCoverageDriver(selection.coverageDriver)
     coverageClover = selection.coverageClover
     coverageCobertura = selection.coverageCobertura
     coverageXml = selection.coverageXml
     coverageLevel = selection.coverageLevel
     coverageOptions = selection.coverageOptions
+    turbocovCollectPaths = selection.turbocovCollectPaths
     parallel = selection.parallel
     parallelTestingEnabled = selection.parallelTestingEnabled
     logHtml = selection.logHtml
@@ -101,14 +104,27 @@ fun TestoScope.toPhpStorm(): Scope = when (this) {
     TestoScope.CONFIGURATION_FILE -> Scope.ConfigurationFile
 }
 
+/** The driver these settings run: [TestoRunnerSettings.coverageDriver] when it names one, else the PHP plugin's engine. */
+fun TestoRunnerSettings.coverageDriver(): TestoCoverageDriver =
+    if (coverageDriver == TestoSavedConfiguration.TURBOCOV) TestoCoverageDriver.TURBOCOV else coverageEngine.toTesto()
+
+/** Writes [driver]; under turbocov the engine is left as it was, for a build that does not read the driver. */
+fun TestoRunnerSettings.setCoverageDriver(driver: TestoCoverageDriver) {
+    val engine = driver.toPhpStorm()
+    coverageDriver = if (engine == null) TestoSavedConfiguration.TURBOCOV else ""
+    engine?.let { coverageEngine = it }
+}
+
 fun CoverageEngine.toTesto(): TestoCoverageDriver = when (this) {
     CoverageEngine.XDEBUG -> TestoCoverageDriver.XDEBUG
     CoverageEngine.PCOV -> TestoCoverageDriver.PCOV
     CoverageEngine.PHPDBG -> TestoCoverageDriver.PHPDBG
 }
 
-fun TestoCoverageDriver.toPhpStorm(): CoverageEngine = when (this) {
+/** The PHP plugin's engine for this driver, or null for one its enum has no entry for. */
+fun TestoCoverageDriver.toPhpStorm(): CoverageEngine? = when (this) {
     TestoCoverageDriver.XDEBUG -> CoverageEngine.XDEBUG
     TestoCoverageDriver.PCOV -> CoverageEngine.PCOV
     TestoCoverageDriver.PHPDBG -> CoverageEngine.PHPDBG
+    TestoCoverageDriver.TURBOCOV -> null
 }
