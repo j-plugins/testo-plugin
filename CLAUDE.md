@@ -208,6 +208,7 @@ src/main/kotlin/com/github/xepozz/testo/
 │   ├── actions/
 │   │   ├── TestoRerunWithExecutorAction.kt  # rerun in Run/Debug/Coverage + split button
 │   │   ├── TestoRerunStyle.kt               # MIRROR_AWARE vs SPLIT_BUTTON toolbar styles
+│   │   ├── TestoEditConfigurationAction.kt  # ⋮ | Test Runner Settings: the run's configuration, matched by type + name
 │   │   └── TestoRunCommandAction.kt         # "Run Testo <command>" (Run Anything)
 │   │
 │   ├── console/                    # the channel console subsystem (largest area)
