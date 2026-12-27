@@ -11,6 +11,7 @@
 - A "turbocov collect paths" field in the run configuration. Left empty, turbocov collects the `src` paths of `testo.php`, else Testo's working directory, unless the interpreter sets `turbocov.collect_paths` itself.
 - In a Testo config, a path in the `include` or `exclude` list of `new FinderConfig` or in the `location` list of `new SuiteConfig` links to its file or folder, completes folders and files as it is typed, and is marked with Testo's «File or directory not found» when it does not exist.
 - *Edit Configuration…* in the Run tool window's ⋮ | *Test Runner Settings* menu opens the run configuration of the run on screen, including a run replayed from Test History while its configuration still exists.
+- In the gutter popup of a line with several mutants, each mutant has its own Show in Mutations, Rerun This Mutant, Apply Mutation and Ignore This Statement.
 
 ### Fixed
 
