@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [2026.20] - 2026-12-27
+
 ### Added
 
 - turbocov as a coverage engine in the run configuration. A Coverage run with it refuses to start when the interpreter has no turbocov loaded, and warns when Xdebug or PCOV is loaded beside it.
@@ -312,7 +314,7 @@
 - Concurrent tests no longer nest inside one another in the test tree: the tree is built from the `nodeId`/`parentNodeId`
   Testo reports rather than from the order messages arrive in.
 
-[Unreleased]: https://github.com/j-plugins/testo-plugin/compare/v2026.19...HEAD
+[Unreleased]: https://github.com/j-plugins/testo-plugin/compare/v2026.20...HEAD
 [2026.16.262]: https://github.com/j-plugins/testo-plugin/compare/v2026.15.262...v2026.16.262
 [2026.15.262]: https://github.com/j-plugins/testo-plugin/compare/v2026.14.262...v2026.15.262
 [2026.14.262]: https://github.com/j-plugins/testo-plugin/compare/v2026.13.262...v2026.14.262
@@ -325,6 +327,7 @@
 [2026.5.262]: https://github.com/j-plugins/testo-plugin/compare/v2026.4.262...v2026.5.262
 [2026.4.262]: https://github.com/j-plugins/testo-plugin/compare/v2026.3.1...v2026.4.262
 [2026.3.1]: https://github.com/j-plugins/testo-plugin/commits/v2026.3.1
+[2026.20]: https://github.com/j-plugins/testo-plugin/compare/v2026.19...v2026.20
 [2026.19]: https://github.com/j-plugins/testo-plugin/compare/v2026.18...v2026.19
 [2026.18]: https://github.com/j-plugins/testo-plugin/compare/v2026.17...v2026.18
 [2026.17]: https://github.com/j-plugins/testo-plugin/compare/v2026.16.262...v2026.17
