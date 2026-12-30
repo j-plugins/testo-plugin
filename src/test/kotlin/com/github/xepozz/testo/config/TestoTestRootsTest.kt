@@ -63,6 +63,22 @@ class TestoTestRootsTest {
     }
 
     @Test
+    fun `a folder that failed to be marked is not remembered, nor what its root was to cover`() {
+        val plan = plan(
+            states = arrayOf(
+                "/p/tests" to MARKABLE,
+                "/p/tests/Unit" to MARKABLE,
+                "/p/tests/Legacy" to TEST,
+                "/p/spec" to MARKABLE,
+                "/p/src" to OTHER_ROOT,
+            )
+        )
+
+        assertEquals(setOf("/p/spec", "/p/src"), plan.handledAfter(listOf("/p/spec")))
+        assertEquals(plan.handled, plan.handledAfter(plan.toMark))
+    }
+
+    @Test
     fun `the vendor dir is composer's default unless composer json sets one`() {
         assertEquals("/p/vendor", composerVendorDir("/p", """{"name": "a/b"}"""))
         assertEquals("/p/lib/deps", composerVendorDir("/p/", """{"config": {"vendor-dir": "lib/deps/"}}"""))

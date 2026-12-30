@@ -116,6 +116,21 @@ class TestoTestRootMarkerPsiTest : BasePlatformTestCase() {
         assertEquals(listOf("tests/Unit"), pass())
     }
 
+    fun testAFolderThatCouldNotBeMarkedIsTriedAgain() {
+        config("new SuiteConfig('Unit', ['tests/Unit']),")
+        val pass = ReadAction.compute<TestoTestRootMarker.Pass, Throwable> { marker.collect() }
+        // The roots change between the read and the write: the folder becomes a source root, and is left alone.
+        ModuleRootModificationUtil.updateModel(module) { model ->
+            model.contentEntries.single().addSourceFolder(folder("tests/Unit"), false)
+        }
+        assertEquals(emptyList<VirtualFile>(), marker.apply(pass))
+
+        ModuleRootModificationUtil.updateModel(module) { model ->
+            model.contentEntries.single().let { entry -> entry.sourceFolders.forEach(entry::removeSourceFolder) }
+        }
+        assertEquals(listOf("tests/Unit"), pass())
+    }
+
     private fun packageConfig(directory: String) {
         myFixture.addFileToProject("$directory/tests/PkgTest.php", "<?php")
         myFixture.addFileToProject(

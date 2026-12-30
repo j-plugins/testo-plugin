@@ -24,7 +24,16 @@ enum class TestoTestRootState {
  * @property toMark the folders to mark as test sources, none inside another.
  * @property handled what to remember for the next pass (see [planTestRoots]).
  */
-class TestoTestRootPlan(val toMark: List<String>, val handled: Set<String>)
+class TestoTestRootPlan(val toMark: List<String>, val handled: Set<String>) {
+    /**
+     * What to remember once only [marked] of [toMark] got marked: a folder that failed, and every location inside
+     * it that its root was to cover, stays unhandled so the next pass tries again.
+     */
+    fun handledAfter(marked: Collection<String>): Set<String> {
+        val failed = toMark - marked.toSet()
+        return handled.filterTo(mutableSetOf()) { path -> failed.none { isAtOrUnder(path, it) } }
+    }
+}
 
 /**
  * Which suite locations to mark as test source roots, given what was [handled] before.

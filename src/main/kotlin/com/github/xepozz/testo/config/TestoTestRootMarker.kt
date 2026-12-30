@@ -133,10 +133,11 @@ class TestoTestRootMarker(private val project: Project) : Disposable {
 
     /** Marks what [pass] decided, remembers what it handled, and tells the user; on the EDT. */
     fun apply(pass: Pass): List<VirtualFile> {
-        TestoTestRootSettings.setHandled(project, pass.plan.handled)
-        val marked = pass.plan.toMark.mapNotNull { pass.folders[it] }.filter(::markAsTests)
-        if (marked.isNotEmpty()) notifyMarked(marked)
-        return marked
+        val marked = pass.plan.toMark.filter { path -> pass.folders[path]?.let(::markAsTests) == true }
+        TestoTestRootSettings.setHandled(project, pass.plan.handledAfter(marked))
+        val folders = marked.mapNotNull { pass.folders[it] }
+        if (folders.isNotEmpty()) notifyMarked(folders)
+        return folders
     }
 
     private fun markAsTests(folder: VirtualFile): Boolean {
