@@ -1,0 +1,64 @@
+package com.github.xepozz.testo.config
+
+import com.github.xepozz.testo.config.TestoTestRootState.MARKABLE
+import com.github.xepozz.testo.config.TestoTestRootState.OTHER_ROOT
+import com.github.xepozz.testo.config.TestoTestRootState.TEST
+import com.github.xepozz.testo.config.TestoTestRootState.UNAVAILABLE
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TestoTestRootsTest {
+    private fun plan(
+        handled: Set<String> = emptySet(),
+        vararg states: Pair<String, TestoTestRootState>,
+    ): TestoTestRootPlan = planTestRoots(states.map { it.first }, handled, states.toMap()::getValue)
+
+    @Test
+    fun `marks markable locations and remembers them`() {
+        val plan = plan(states = arrayOf("/p/tests/Unit" to MARKABLE, "/p/tests/Feature" to MARKABLE))
+
+        assertEquals(listOf("/p/tests/Feature", "/p/tests/Unit"), plan.toMark)
+        assertEquals(setOf("/p/tests/Feature", "/p/tests/Unit"), plan.handled)
+    }
+
+    @Test
+    fun `leaves roots alone and remembers them`() {
+        val plan = plan(states = arrayOf("/p/tests" to TEST, "/p/src" to OTHER_ROOT))
+
+        assertEquals(emptyList<String>(), plan.toMark)
+        assertEquals(setOf("/p/tests", "/p/src"), plan.handled)
+    }
+
+    @Test
+    fun `skips an unavailable location without remembering it`() {
+        val plan = plan(states = arrayOf("/p/missing" to UNAVAILABLE))
+
+        assertEquals(emptyList<String>(), plan.toMark)
+        assertEquals(emptySet<String>(), plan.handled)
+    }
+
+    @Test
+    fun `never marks a handled location again`() {
+        val plan = plan(handled = setOf("/p/tests"), states = arrayOf("/p/tests" to MARKABLE))
+
+        assertEquals(emptyList<String>(), plan.toMark)
+        assertEquals(setOf("/p/tests"), plan.handled)
+    }
+
+    @Test
+    fun `forgets a location that left the config, so it is marked when it comes back`() {
+        val gone = plan(handled = setOf("/p/tests", "/p/old"), states = arrayOf("/p/tests" to TEST))
+        assertEquals(setOf("/p/tests"), gone.handled)
+
+        val back = plan(handled = gone.handled, states = arrayOf("/p/tests" to TEST, "/p/old" to MARKABLE))
+        assertEquals(listOf("/p/old"), back.toMark)
+    }
+
+    @Test
+    fun `marks only the outermost of nested locations`() {
+        val plan = plan(states = arrayOf("/p/tests/Unit" to MARKABLE, "/p/tests" to MARKABLE, "/p/tests2" to MARKABLE))
+
+        assertEquals(listOf("/p/tests", "/p/tests2"), plan.toMark)
+        assertEquals(setOf("/p/tests", "/p/tests/Unit", "/p/tests2"), plan.handled)
+    }
+}

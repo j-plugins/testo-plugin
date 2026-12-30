@@ -73,6 +73,43 @@ class TestoConfigPathPsiTest : BasePlatformTestCase() {
         )
     }
 
+    fun testOnlyASuitesLocationIsATestLocation() {
+        val file = config(
+            """
+            return new \Testo\Application\Config\ApplicationConfig(
+                src: new FinderConfig(include: ['src'], exclude: ['src/Old']),
+                suites: [
+                    new SuiteConfig('List', ['tests/Unit']),
+                    new SuiteConfig(name: 'Named', location: [__DIR__ . '/tests/Feature']),
+                    new SuiteConfig('Finder', new FinderConfig(['tests/Finder'], ['tests/Finder/Skip'])),
+                    new SuiteConfig(location: new FinderConfig(exclude: ['tests/Gone'], include: ['tests/Named']), name: 'N'),
+                    new SuiteConfig('Plugins', ['tests/Plugins'], [new FinderConfig(['not/a/location'])]),
+                ],
+            );
+            """.trimIndent()
+        )
+
+        val locations = SyntaxTraverser.psiTraverser(file).mapNotNull { php.configPathAt(it) }
+            .map { it.value to it.testLocation }
+            .toList()
+
+        assertEquals(
+            listOf(
+                "src" to false,
+                "src/Old" to false,
+                "tests/Unit" to true,
+                "/tests/Feature" to true,
+                "tests/Finder" to true,
+                "tests/Finder/Skip" to false,
+                "tests/Gone" to false,
+                "tests/Named" to true,
+                "tests/Plugins" to true,
+                "not/a/location" to false,
+            ),
+            locations,
+        )
+    }
+
     fun testEntriesThatAreNotLiteralPathsGetNothing() {
         val file = config(
             """
