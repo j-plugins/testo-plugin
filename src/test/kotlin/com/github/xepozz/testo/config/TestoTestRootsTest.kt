@@ -61,4 +61,20 @@ class TestoTestRootsTest {
         assertEquals(listOf("/p/tests", "/p/tests2"), plan.toMark)
         assertEquals(setOf("/p/tests", "/p/tests/Unit", "/p/tests2"), plan.handled)
     }
+
+    @Test
+    fun `the vendor dir is composer's default unless composer json sets one`() {
+        assertEquals("/p/vendor", composerVendorDir("/p", """{"name": "a/b"}"""))
+        assertEquals("/p/lib/deps", composerVendorDir("/p/", """{"config": {"vendor-dir": "lib/deps/"}}"""))
+        assertEquals("/opt/deps", composerVendorDir("/p", """{"config": {"vendor-dir": "/opt/deps"}}"""))
+        assertEquals("/p/vendor", composerVendorDir("/p", """{"config": {"vendor-dir": ["x"]}}"""))
+        assertEquals("/p/vendor", composerVendorDir("/p", "not json"))
+    }
+
+    @Test
+    fun `a path is at or under a directory only by whole segments`() {
+        assertEquals(true, isAtOrUnder("/p/vendor/a/testo.php", "/p/vendor"))
+        assertEquals(true, isAtOrUnder("/p/vendor", "/p/vendor"))
+        assertEquals(false, isAtOrUnder("/p/vendors/testo.php", "/p/vendor"))
+    }
 }

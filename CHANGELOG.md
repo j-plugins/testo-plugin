@@ -12,7 +12,7 @@
 - In a Testo config, a path in the `include` or `exclude` list of `new FinderConfig` or in the `location` list of `new SuiteConfig` links to its file or folder, completes folders and files as it is typed, and is marked with Testo's «File or directory not found» when it does not exist.
 - *Edit Configuration…* in the Run tool window's ⋮ | *Test Runner Settings* menu opens the run configuration of the run on screen, including a run replayed from Test History while its configuration still exists.
 - In the gutter popup of a line with several mutants, each mutant has its own Show in Mutations, Rerun This Mutant, Apply Mutation and Ignore This Statement.
-- The folders a suite's `location` names in `testo.php` are marked as Test Sources Root when the project opens and after `testo.php` changes. A folder that already is a source, resource or test root, or that you unmarked, is left as it is. One notification lists each pass's folders, with Undo and Don't Mark Automatically; *Tools | Testo | Mark Suite Folders as Test Sources* turns it on again.
+- The folders a suite's `location` names in `testo.php` are marked as Test Sources Root when the project opens and after `testo.php` changes. A folder that already is a source, resource or test root, or that you unmarked, is left as it is, and the `testo.php` of an installed package (a library or Composer's vendor directory) is not read. One notification lists each pass's folders, with Undo and Don't Mark Automatically; *Tools | Testo | Mark Suite Folders as Test Sources* turns it on again.
 
 ### Fixed
 

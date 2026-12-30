@@ -116,6 +116,30 @@ class TestoTestRootMarkerPsiTest : BasePlatformTestCase() {
         assertEquals(listOf("tests/Unit"), pass())
     }
 
+    private fun packageConfig(directory: String) {
+        myFixture.addFileToProject("$directory/tests/PkgTest.php", "<?php")
+        myFixture.addFileToProject(
+            "$directory/testo.php",
+            "<?php\nreturn new \\Testo\\Application\\Config\\SuiteConfig('Pkg', [__DIR__ . '/tests']);",
+        )
+    }
+
+    fun testAConfigOfAnInstalledPackageMarksNothing() {
+        myFixture.addFileToProject("composer.json", """{"name": "app/app"}""")
+        packageConfig("vendor/pkg")
+
+        assertEquals(emptyList<String>(), pass())
+        assertEquals(emptyList<String>(), testRoots())
+    }
+
+    fun testTheVendorDirIsTheOneComposerJsonSets() {
+        myFixture.addFileToProject("composer.json", """{"config": {"vendor-dir": "deps"}}""")
+        packageConfig("deps/pkg")
+        packageConfig("vendor/pkg")
+
+        assertEquals(listOf("vendor/pkg/tests"), pass())
+    }
+
     fun testUndoTakesBackOnlyWhatThePassAdded() {
         ModuleRootModificationUtil.updateModel(module) { model ->
             model.contentEntries.single().addSourceFolder(folder("other"), true)

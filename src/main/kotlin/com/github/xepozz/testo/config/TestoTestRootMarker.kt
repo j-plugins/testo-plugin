@@ -95,7 +95,9 @@ class TestoTestRootMarker(private val project: Project) : Disposable {
         val folders = mutableMapOf<String, VirtualFile?>()
         val php = TestoPhp.getInstance()
         val psiManager = PsiManager.getInstance(project)
+        val index = ProjectFileIndex.getInstance(project)
         for (config in FilenameIndex.getVirtualFilesByName(CONFIG_NAME, GlobalSearchScope.projectScope(project))) {
+            if (isOfAPackage(config, index)) continue
             val file = psiManager.findFile(config) ?: continue
             SyntaxTraverser.psiTraverser(file)
                 .mapNotNull(php::configPathAt)
@@ -106,9 +108,27 @@ class TestoTestRootMarker(private val project: Project) : Disposable {
                     folders.getOrPut(resolved) { TestoConfigPathReferences.fileOf(path, resolved) }
                 }
         }
-        val index = ProjectFileIndex.getInstance(project)
         val plan = planTestRoots(folders.keys, TestoTestRootSettings.handled(project)) { rootStateOf(folders[it], index) }
         return Pass(plan, folders.mapNotNull { (path, file) -> file?.let { path to it } }.toMap())
+    }
+
+    /**
+     * Whether [config] belongs to an installed package rather than to the project: in a library, or in the vendor
+     * directory of a Composer project it sits in. A vendor directory left in content still holds other people's suites.
+     */
+    private fun isOfAPackage(config: VirtualFile, index: ProjectFileIndex): Boolean {
+        if (index.isInLibrary(config)) return true
+        val contentRoot = index.getContentRootForFile(config) ?: return false
+        var directory = config.parent
+        while (directory != null && VfsUtilCore.isAncestor(contentRoot, directory, false)) {
+            val composer = directory.findChild(COMPOSER_JSON)
+            if (composer != null) {
+                val text = runCatching { VfsUtilCore.loadText(composer) }.getOrDefault("")
+                if (isAtOrUnder(config.path, composerVendorDir(directory.path, text))) return true
+            }
+            directory = directory.parent
+        }
+        return false
     }
 
     /** Marks what [pass] decided, remembers what it handled, and tells the user; on the EDT. */
@@ -177,6 +197,7 @@ class TestoTestRootMarker(private val project: Project) : Disposable {
     companion object {
         const val CONFIG_NAME = "testo.php"
         const val NOTIFICATION_GROUP = "Testo.TestRoots"
+        private const val COMPOSER_JSON = "composer.json"
         private const val DELAY_MS = 1000
 
         fun getInstance(project: Project): TestoTestRootMarker = project.service()

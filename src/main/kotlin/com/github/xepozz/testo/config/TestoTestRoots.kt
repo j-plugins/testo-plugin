@@ -1,5 +1,8 @@
 package com.github.xepozz.testo.config
 
+import com.google.gson.JsonParser
+import com.intellij.openapi.util.io.FileUtil
+
 /** What the project's roots already say about a folder a suite's location names. */
 enum class TestoTestRootState {
     /** In content, not excluded, under no source root: can be marked. */
@@ -50,3 +53,20 @@ fun planTestRoots(
 
 private fun isUnder(path: String, ancestor: String): Boolean =
     path.startsWith(ancestor.trimEnd('/') + "/")
+
+/**
+ * The vendor directory of the Composer project in [projectDirectory], as its `composer.json` text sets it in
+ * `config.vendor-dir`, else `vendor`; a relative one is relative to [projectDirectory]. A file it cannot read
+ * answers the default too: Composer itself would not get far with it, and a wrong answer only lets a config through.
+ */
+fun composerVendorDir(projectDirectory: String, composerJson: String): String {
+    val configured = runCatching {
+        JsonParser.parseString(composerJson).asJsonObject
+            .getAsJsonObject("config")?.get("vendor-dir")?.takeIf { it.isJsonPrimitive }?.asString
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "vendor"
+    val path = if (TestoConfigPaths.isAbsolute(configured)) configured else "${projectDirectory.trimEnd('/', '\\')}/$configured"
+    return FileUtil.toCanonicalPath(FileUtil.toSystemIndependentName(path)).trimEnd('/')
+}
+
+/** Whether [path] is [directory] or lies under it; both system-independent. */
+fun isAtOrUnder(path: String, directory: String): Boolean = path == directory || isUnder(path, directory)
