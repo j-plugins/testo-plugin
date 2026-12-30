@@ -77,7 +77,7 @@ object TestoConfigPathReferences {
     /** The folder whose children complete [typed], the part of [path]'s value before the caret. */
     fun folderOfPrefix(path: TestoConfigPath, typed: String): VirtualFile? {
         val separator = maxOf(typed.lastIndexOf('/'), typed.lastIndexOf('\\'))
-        val folder = TestoConfigPath(path.literal, path.valueRange, typed.substring(0, separator + 1), path.afterDir, path.kind)
+        val folder = TestoConfigPath(path.literal, path.valueRange, typed.substring(0, separator + 1), path.afterDir, path.kind, path.testLocation)
         val resolved = resolvedPath(folder) ?: return null
         return fileOf(folder, resolved)?.takeIf { it.isDirectory }
     }

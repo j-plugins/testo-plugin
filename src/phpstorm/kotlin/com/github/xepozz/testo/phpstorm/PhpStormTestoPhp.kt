@@ -189,7 +189,19 @@ class PhpStormTestoPhp : TestoPhp {
             argumentName(array),
             arguments.parameters.indexOf(array),
         ) ?: return null
-        return TestoConfigPath(literal, literal.valueRange, literal.contents, afterDir, slot.kind)
+        val testLocation = TestoConfigPathArguments.isTestLocation(slot, enclosingSlot(newExpression))
+        return TestoConfigPath(literal, literal.valueRange, literal.contents, afterDir, slot.kind, testLocation)
+    }
+
+    /** The slot [newExpression] fills when it is itself an argument of another `new`. */
+    private fun enclosingSlot(newExpression: NewExpression): TestoConfigPathArguments.Slot? {
+        val arguments = newExpression.parent as? ParameterList ?: return null
+        val outer = arguments.parent as? NewExpression ?: return null
+        return TestoConfigPathArguments.slotFor(
+            outer.classReference?.fqn,
+            argumentName(newExpression),
+            arguments.parameters.indexOf(newExpression),
+        )
     }
 
     // ParameterList.getParameter(name, index) falls back to the position when no argument has the name, so a lone

@@ -16,6 +16,7 @@ enum class TestoConfigPathKind { INCLUDE, EXCLUDE }
  * @property literal the string literal; references and problems sit on it.
  * @property valueRange where [value] lies within [literal].
  * @property afterDir whether the literal is the right operand of `__DIR__ .`.
+ * @property testLocation whether the path is where a suite's tests live (see [TestoConfigPathArguments.isTestLocation]).
  */
 class TestoConfigPath(
     val literal: PsiElement,
@@ -23,17 +24,22 @@ class TestoConfigPath(
     val value: String,
     val afterDir: Boolean,
     val kind: TestoConfigPathKind,
+    val testLocation: Boolean = false,
 )
 
 /** The constructor arguments of Testo's config classes that take file system paths. */
 object TestoConfigPathArguments {
     class Slot(val classFqn: String, val name: String, val index: Int, val kind: TestoConfigPathKind)
 
+    private val FINDER_INCLUDE = Slot(TestoClasses.FINDER_CONFIG, "include", 0, TestoConfigPathKind.INCLUDE)
+
+    // A plain list here is handed to `new FinderConfig(include: …)`.
+    private val SUITE_LOCATION = Slot(TestoClasses.SUITE_CONFIG, "location", 1, TestoConfigPathKind.INCLUDE)
+
     val SLOTS = listOf(
-        Slot(TestoClasses.FINDER_CONFIG, "include", 0, TestoConfigPathKind.INCLUDE),
+        FINDER_INCLUDE,
         Slot(TestoClasses.FINDER_CONFIG, "exclude", 1, TestoConfigPathKind.EXCLUDE),
-        // A plain list here is handed to `new FinderConfig(include: …)`.
-        Slot(TestoClasses.SUITE_CONFIG, "location", 1, TestoConfigPathKind.INCLUDE),
+        SUITE_LOCATION,
     )
 
     fun slotsOf(classFqn: String?): List<Slot> = SLOTS.filter { it.classFqn == classFqn }
@@ -41,6 +47,14 @@ object TestoConfigPathArguments {
     /** The slot an argument of `new <classFqn>` fills: by [name] when it is passed by name, else by [position]. */
     fun slotFor(classFqn: String?, name: String?, position: Int): Slot? =
         slotsOf(classFqn).firstOrNull { if (name != null) it.name == name else it.index == position }
+
+    /**
+     * Whether a path in [slot] names a suite's tests: a list given as a suite's location, or the include list of the
+     * `new FinderConfig` given there, the slot that `new` itself fills being [enclosing]. Any other include, such as
+     * the application's `src`, names sources.
+     */
+    fun isTestLocation(slot: Slot, enclosing: Slot?): Boolean =
+        slot === SUITE_LOCATION || slot === FINDER_INCLUDE && enclosing === SUITE_LOCATION
 }
 
 object TestoConfigPaths {

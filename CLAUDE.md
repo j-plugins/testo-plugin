@@ -151,7 +151,9 @@ src/main/kotlin/com/github/xepozz/testo/
 │   ├── TestoConfigPaths.kt         # TestoConfigPath, the argument slots, resolution and the working directory
 │   ├── TestoConfigPathReferences.kt  # soft FileReferenceSet per path: navigation, completion (exclude: folders)
 │   ├── TestoConfigPathCompletion.kt  # drops files from exclude completion, which the PHP plugin adds on its own
-│   └── TestoConfigPathInspection.kt  # «File or directory not found: <path>», Testo's own words
+│   ├── TestoConfigPathInspection.kt  # «File or directory not found: <path>», Testo's own words
+│   ├── TestoTestRoots.kt           # planTestRoots: which suite locations to mark, what to remember
+│   └── TestoTestRootMarker.kt      # marks them as test sources: on open and testo.php change, notification, Undo
 │
 ├── coverage/                       # optional, enabled via META-INF/coverage.xml
 │   ├── TestoCoverageEngine.kt      # platform CoverageEngine + suite/enabled-configuration
@@ -743,6 +745,10 @@ Non-obvious constraints already paid for in blood — read before touching the r
   are read from those and rewritten. OpenIDE's interpreter options are `<CommandLine parameters>`; its profile id is
   `interpreter_id`, and only while that is set does it write `<PhpTestInterpreterSettings>` — otherwise an Apply with
   no interpreter chosen would erase PhpStorm's.
+- **A suite location is marked as a test root at most once while it stays in `testo.php`.** `TestoTestRootMarker`
+  remembers every location it marked or found a root already (project `PropertiesComponent`), so a root the user
+  removed by hand is not put back; a location is forgotten only when it leaves every config. Only
+  `TestoConfigPath.testLocation` paths count: an include of the application's `src` is a source path, not tests.
 - **`TestoRunConfigurationType.ID` is a pinned literal**, not `::class.simpleName`: renaming the class must not
   invalidate users' saved run configurations.
 - **`getVersion()` of both file-based indexes** (`TestoDataProvidersIndex`, `TestoGroupsIndex`) must be bumped whenever

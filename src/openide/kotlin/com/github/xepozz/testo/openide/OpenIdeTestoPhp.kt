@@ -202,16 +202,25 @@ class OpenIdeTestoPhp : TestoPhp {
         }
 
         val array = arrayOfEntry(entry) ?: return null
-        val instantiation = generateSequence(array.parent) { it.parent }.take(3)
-            .firstNotNullOfOrNull { candidate -> PhpInstantiations.at(candidate)?.takeIf { it.element == candidate } }
-            ?: return null
-        val named = array.parent?.takeIf { it.node?.elementType == PhpElementTypes.NAMED_ARGUMENT }
-        val slot = TestoConfigPathArguments.slotFor(
+        val slot = slotOfArgument(array) ?: return null
+        val instantiation = enclosingInstantiation(array) ?: return null
+        val testLocation = TestoConfigPathArguments.isTestLocation(slot, slotOfArgument(instantiation.element))
+        return TestoConfigPath(element, TextRange(1, element.textLength - 1), contents, afterDir, slot.kind, testLocation)
+    }
+
+    /** The `new` whose argument [argument] is, through a named argument and the argument list. */
+    private fun enclosingInstantiation(argument: PsiElement) = generateSequence(argument.parent) { it.parent }.take(3)
+        .firstNotNullOfOrNull { candidate -> PhpInstantiations.at(candidate)?.takeIf { it.element == candidate } }
+
+    /** The path slot [argument] fills in the `new` it is an argument of, if any. */
+    private fun slotOfArgument(argument: PsiElement): TestoConfigPathArguments.Slot? {
+        val instantiation = enclosingInstantiation(argument) ?: return null
+        val named = argument.parent?.takeIf { it.node?.elementType == PhpElementTypes.NAMED_ARGUMENT }
+        return TestoConfigPathArguments.slotFor(
             instantiation.classFqn?.let(::withLeadingBackslash),
             named?.firstChild?.text,
-            instantiation.argumentExpressions.indexOf(array),
-        ) ?: return null
-        return TestoConfigPath(element, TextRange(1, element.textLength - 1), contents, afterDir, slot.kind)
+            instantiation.argumentExpressions.indexOf(argument),
+        )
     }
 
     override fun isTestoConfigured(project: Project): Boolean =

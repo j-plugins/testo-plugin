@@ -58,6 +58,14 @@
                 isLogByDefault="false"
                 bundle="messages.TestoBundle"
                 key="notification.group"/>
+        <!-- A balloon, not the Run window: the first marking pass comes when the project opens, with no run yet. -->
+        <notificationGroup
+                id="Testo.TestRoots"
+                displayType="BALLOON"
+                bundle="messages.TestoBundle"
+                key="notification.group.testRoots"/>
+        <postStartupActivity
+                implementation="com.github.xepozz.testo.config.TestoTestRootStartup"/>
         <!-- Unavailable until the first mutation run (TestoMutationToolWindow), like Coverage's. -->
         <toolWindow id="Mutations" anchor="right" secondary="false" canCloseContents="true" doNotActivateOnStart="true"
                     icon="/icons/testo/mutation.svg"
@@ -179,6 +187,9 @@
             <separator/>
             <action id="Testo.RunHistory"
                     class="com.github.xepozz.testo.runs.TestoRunHistoryAction"/>
+            <separator/>
+            <action id="Testo.MarkTestRoots"
+                    class="com.github.xepozz.testo.config.TestoMarkTestRootsAction"/>
         </group>
         <action id="Testo.AddSkippedPath"
                 class="com.github.xepozz.testo.tests.actions.TestoAddSkippedPathAction"
